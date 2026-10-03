@@ -66,6 +66,40 @@ struct micron_nand {
 	struct micron_on_die_ecc ecc;
 };
 
+/*
+ * MT29F32G08CBEDB lower pages, matching the type-3 map used by U-Boot.
+ * Only group zero is known; do not invent upper-page pair associations.
+ */
+static int micron_mt29f32g08cbedb_lower_page(struct mtd_info *mtd,
+					  const struct mtd_pairing_info *info)
+{
+	if (info->pair < 0 || info->pair >= 128 || info->group < 0 || info->group > 1)
+		return -EINVAL;
+	if (info->group)
+		return -EOPNOTSUPP;
+	if (info->pair < 6)
+		return info->pair;
+	return 2 * info->pair - (info->pair & 1 ? 5 : 4);
+}
+
+static const struct mtd_pairing_scheme micron_mt29f32g08cbedb_pairing = {
+	.ngroups = 2,
+	.get_wunit = micron_mt29f32g08cbedb_lower_page,
+};
+
+static void micron_nand_init_pairing(struct nand_chip *chip)
+{
+	static const u8 id[] = { 0x2c, 0x44, 0x44, 0x4b, 0xa9, 0x00 };
+	struct mtd_info *mtd = nand_to_mtd(chip);
+
+	if (!memcmp(chip->id.data, id, sizeof(id)) &&
+	    nanddev_bits_per_cell(&chip->base) == 2 &&
+	    mtd->writesize == 8192 && mtd->oobsize == 744 &&
+	    mtd->erasesize == 0x200000 &&
+	    nanddev_target_size(&chip->base) == 0x100000000ULL)
+		mtd_set_pairing_scheme(mtd, &micron_mt29f32g08cbedb_pairing);
+}
+
 static int micron_nand_setup_read_retry(struct nand_chip *chip, int retry_mode)
 {
 	u8 feature[ONFI_SUBFEATURE_PARAM_LEN] = {retry_mode};
@@ -562,6 +596,8 @@ static int micron_nand_init(struct nand_chip *chip)
 				chip->ecc.write_page_raw = nand_write_page_raw;
 		}
 	}
+
+	micron_nand_init_pairing(chip);
 
 	return 0;
 
