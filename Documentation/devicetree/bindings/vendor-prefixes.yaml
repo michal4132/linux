@@ -1363,6 +1363,8 @@ patternProperties:
     description: Poslab Technology Co., Ltd.
   "^pov,.*":
     description: Point of View International B.V.
+  "^power-sd,.*":
+    description: Power SD
   "^powertip,.*":
     description: Powertip Tech. Corp.
   "^powervr,.*":

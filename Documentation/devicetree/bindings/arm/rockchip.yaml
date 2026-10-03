@@ -966,6 +966,11 @@ properties:
           - const: pine64,soquartz
           - const: rockchip,rk3566
 
+      - description: Power SD RK3026 tablet
+        items:
+          - const: power-sd,rk3026-tablet
+          - const: rockchip,rk3026
+
       - description: Powkiddy RK3566 Handheld Gaming Console
         items:
           - enum:
