@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/dts-v1/;
+
+#include "rk3026.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	model = "Power SD RK3026";
+	compatible = "power-sd,rk3026-tablet", "rockchip,rk3026";
+
+	/* Two 256 MiB DDR3 ranks. */
+	memory@60000000 {
+		reg = <0x60000000 0x20000000>;
+		device_type = "memory";
+	};
+
+	reserved-memory {
+		ranges;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		ramoops@6ff00000 {
+			compatible = "ramoops";
+			reg = <0x6ff00000 0x100000>;
+			console-size = <0x80000>;
+			pmsg-size = <0x10000>;
+			record-size = <0x10000>;
+		};
+	};
+};
+
+&cru {
+	/* Apply timer parents during clock init, before timer_probe(). */
+	assigned-clocks = <&cru SCLK_TIMER0>, <&cru SCLK_TIMER1>;
+	assigned-clock-parents = <&xin24m>, <&xin24m>;
+};
+
+&spi0 {
+	assigned-clocks = <&cru SCLK_SPI0>;
+	assigned-clock-parents = <&cru PLL_GPLL>;
+	assigned-clock-rates = <48000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi0_clk &spi0_tx &spi0_rx &spi0_cs0>;
+	status = "okay";
+
+	wifi: wifi@0 {
+		compatible = "espressif,esp8089";
+		reg = <0>;
+		spi-max-frequency = <18000000>;
+		spi-cpha;
+		spi-cpol;
+		interrupt-parent = <&gpio1>;
+		interrupts = <RK_PA5 IRQ_TYPE_LEVEL_LOW>;
+		reset-gpios = <&gpio1 RK_PA0 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_reset &wifi_irq>;
+	};
+};
+
+&pinctrl {
+	wifi {
+		wifi_reset: wifi-reset {
+			rockchip,pins = <1 RK_PA0 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		wifi_irq: wifi-irq {
+			rockchip,pins = <1 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+&usb_otg {
+	dr_mode = "peripheral";
+
+	status = "okay";
+};
+
+&wdt {
+	status = "okay";
+};
+
+&xin24m {
+	clock-frequency = <24000000>;
+};
+
+&nfc {
+	status = "okay";
+
+	/* Physical NAND, NOT the vendor FTL's logical partitions. */
+	nand@0 {
+		reg = <0>;
+		label = "rk3026-raw-nand";
+		nand-bus-width = <8>;
+		nand-ecc-mode = "hw";
+		nand-ecc-step-size = <1024>;
+		nand-ecc-strength = <40>;
+		nand-on-flash-bbt;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			bootloader@0 {
+				label = "rk3026-bootloader";
+				reg = <0x00000000 0x02000000>;
+				read-only;
+			};
+
+			ubi@2000000 {
+				label = "rk3026-ubi";
+				reg = <0x02000000 0xfd800000>;
+				slc-mode;
+			};
+		};
+	};
+};
