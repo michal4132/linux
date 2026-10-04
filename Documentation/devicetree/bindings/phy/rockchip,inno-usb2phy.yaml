@@ -13,6 +13,7 @@ properties:
   compatible:
     enum:
       - rockchip,px30-usb2phy
+      - rockchip,rk3026-usb2phy
       - rockchip,rk3036-usb2phy
       - rockchip,rk3128-usb2phy
       - rockchip,rk3228-usb2phy
@@ -42,15 +43,8 @@ properties:
     maxItems: 3
 
   clock-names:
-    oneOf:
-      - const: phyclk
-      - items:
-          - const: phyclk
-          - const: pclk
-      - items:
-          - const: phyclk
-          - const: aclk
-          - const: aclk_slv
+    minItems: 1
+    maxItems: 3
 
   assigned-clocks:
     description:
@@ -74,12 +68,12 @@ properties:
     maxItems: 1
 
   resets:
-    maxItems: 2
+    minItems: 1
+    maxItems: 3
 
   reset-names:
-    items:
-      - const: phy
-      - const: apb
+    minItems: 1
+    maxItems: 3
 
   rockchip,usbgrf:
     $ref: /schemas/types.yaml#/definitions/phandle
@@ -116,6 +110,13 @@ properties:
     additionalProperties: false
 
     properties:
+      "#clock-cells":
+        description: |
+          RK3026 30 MHz UTMI output to the USB controller. The controller must
+          also initialize and power on this PHY; clock enable alone does not
+          control PHY power or guarantee that the output is running.
+        const: 0
+
       "#phy-cells":
         const: 0
 
@@ -143,8 +144,6 @@ properties:
 required:
   - compatible
   - reg
-  - clock-output-names
-  - "#clock-cells"
 
 anyOf:
   - required:
@@ -153,6 +152,67 @@ anyOf:
       - host-port
 
 allOf:
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3026-usb2phy
+    then:
+      properties:
+        clocks:
+          items:
+            - description: PHY0 reference clock, also used by the shared analog block
+            - description: PHY1 reference clock
+        clock-names:
+          items:
+            - const: phyclk
+            - const: phyclk-host
+        resets:
+          items:
+            - description: Shared PHY power-on reset
+            - description: PHY0 UTMI reset
+            - description: PHY1 UTMI reset
+        reset-names:
+          items:
+            - const: por
+            - const: utmi0
+            - const: utmi1
+        clock-output-names: false
+        "#clock-cells": false
+        host-port: false
+        otg-port:
+          required:
+            - "#clock-cells"
+      required:
+        - clocks
+        - clock-names
+        - resets
+        - reset-names
+    else:
+      properties:
+        otg-port:
+          properties:
+            "#clock-cells": false
+        clock-names:
+          oneOf:
+            - const: phyclk
+            - items:
+                - const: phyclk
+                - const: pclk
+            - items:
+                - const: phyclk
+                - const: aclk
+                - const: aclk_slv
+        resets:
+          maxItems: 2
+        reset-names:
+          items:
+            - const: phy
+            - const: apb
+      required:
+        - clock-output-names
+        - "#clock-cells"
+
   - if:
       properties:
         compatible:
