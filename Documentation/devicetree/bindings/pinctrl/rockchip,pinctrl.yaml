@@ -30,30 +30,34 @@ description: |
 
 properties:
   compatible:
-    enum:
-      - rockchip,px30-pinctrl
-      - rockchip,rk2928-pinctrl
-      - rockchip,rk3036-pinctrl
-      - rockchip,rk3066a-pinctrl
-      - rockchip,rk3066b-pinctrl
-      - rockchip,rk3128-pinctrl
-      - rockchip,rk3188-pinctrl
-      - rockchip,rk3228-pinctrl
-      - rockchip,rk3288-pinctrl
-      - rockchip,rk3308-pinctrl
-      - rockchip,rk3328-pinctrl
-      - rockchip,rk3368-pinctrl
-      - rockchip,rk3399-pinctrl
-      - rockchip,rk3506-pinctrl
-      - rockchip,rk3528-pinctrl
-      - rockchip,rk3562-pinctrl
-      - rockchip,rk3568-pinctrl
-      - rockchip,rk3576-pinctrl
-      - rockchip,rk3588-pinctrl
-      - rockchip,rv1103b-pinctrl
-      - rockchip,rv1106-pinctrl
-      - rockchip,rv1108-pinctrl
-      - rockchip,rv1126-pinctrl
+    oneOf:
+      - enum:
+          - rockchip,px30-pinctrl
+          - rockchip,rk2928-pinctrl
+          - rockchip,rk3036-pinctrl
+          - rockchip,rk3066a-pinctrl
+          - rockchip,rk3066b-pinctrl
+          - rockchip,rk3128-pinctrl
+          - rockchip,rk3188-pinctrl
+          - rockchip,rk3228-pinctrl
+          - rockchip,rk3288-pinctrl
+          - rockchip,rk3308-pinctrl
+          - rockchip,rk3328-pinctrl
+          - rockchip,rk3368-pinctrl
+          - rockchip,rk3399-pinctrl
+          - rockchip,rk3506-pinctrl
+          - rockchip,rk3528-pinctrl
+          - rockchip,rk3562-pinctrl
+          - rockchip,rk3568-pinctrl
+          - rockchip,rk3576-pinctrl
+          - rockchip,rk3588-pinctrl
+          - rockchip,rv1103b-pinctrl
+          - rockchip,rv1106-pinctrl
+          - rockchip,rv1108-pinctrl
+          - rockchip,rv1126-pinctrl
+      - items:
+          - const: rockchip,rk3026-pinctrl
+          - const: rockchip,rk2928-pinctrl
 
   rockchip,grf:
     $ref: /schemas/types.yaml#/definitions/phandle
