@@ -9,6 +9,7 @@
 #include <linux/module.h>
 #include <linux/slab.h>
 #include <linux/clk.h>
+#include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/dma-mapping.h>
 #include <linux/of.h>
@@ -208,8 +209,35 @@ static void dwc2_reset_control_assert(void *data)
 	reset_control_assert(data);
 }
 
+static int dwc2_rk3026_reset(struct dwc2_hsotg *hsotg)
+{
+	int ret;
+
+	if (!hsotg->reset_ahb)
+		return 0;
+
+	/* The PHY must be running before resetting the core and AHB interface. */
+	ret = reset_control_assert(hsotg->reset);
+	if (ret)
+		return ret;
+	udelay(2);
+
+	ret = reset_control_assert(hsotg->reset_ahb);
+	if (ret)
+		return ret;
+	udelay(2);
+
+	ret = reset_control_deassert(hsotg->reset);
+	if (ret)
+		return ret;
+
+	return reset_control_deassert(hsotg->reset_ahb);
+}
+
 static int dwc2_lowlevel_hw_init(struct dwc2_hsotg *hsotg)
 {
+	bool rk3026 = of_device_is_compatible(hsotg->dev->of_node,
+					     "rockchip,rk3026-usb");
 	int i, ret;
 
 	hsotg->reset = devm_reset_control_get_optional(hsotg->dev, "dwc2");
@@ -217,11 +245,28 @@ static int dwc2_lowlevel_hw_init(struct dwc2_hsotg *hsotg)
 		return dev_err_probe(hsotg->dev, PTR_ERR(hsotg->reset),
 				     "error getting reset control\n");
 
-	reset_control_deassert(hsotg->reset);
+	if (!rk3026) {
+		ret = reset_control_deassert(hsotg->reset);
+		if (ret)
+			return ret;
+	}
 	ret = devm_add_action_or_reset(hsotg->dev, dwc2_reset_control_assert,
 				       hsotg->reset);
 	if (ret)
 		return ret;
+
+	if (rk3026) {
+		hsotg->reset_ahb = devm_reset_control_get_exclusive(hsotg->dev,
+								  "dwc2-ahb");
+		if (IS_ERR(hsotg->reset_ahb))
+			return dev_err_probe(hsotg->dev, PTR_ERR(hsotg->reset_ahb),
+					     "error getting AHB reset control\n");
+
+		ret = devm_add_action_or_reset(hsotg->dev, dwc2_reset_control_assert,
+					       hsotg->reset_ahb);
+		if (ret)
+			return ret;
+	}
 
 	hsotg->reset_ecc = devm_reset_control_get_optional(hsotg->dev, "dwc2-ecc");
 	if (IS_ERR(hsotg->reset_ecc))
@@ -483,6 +528,12 @@ static int dwc2_driver_probe(struct platform_device *dev)
 	retval = dwc2_lowlevel_hw_enable(hsotg);
 	if (retval)
 		return retval;
+
+	retval = dwc2_rk3026_reset(hsotg);
+	if (retval) {
+		dev_err_probe(hsotg->dev, retval, "failed to reset controller\n");
+		goto error;
+	}
 
 	hsotg->needs_byte_swap = dwc2_check_core_endianness(hsotg);
 

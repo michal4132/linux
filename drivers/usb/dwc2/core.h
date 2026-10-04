@@ -1026,6 +1026,7 @@ struct dwc2_hregs_backup {
  * @clk:		Pointer to otg clock
  * @utmi_clk:		Pointer to utmi_clk clock
  * @reset:		Pointer to dwc2 reset controller
+ * @reset_ahb:		Pointer to the optional RK3026 AHB reset controller
  * @reset_ecc:          Pointer to dwc2 optional reset controller in Stratix10.
  * @regset:		A pointer to a struct debugfs_regset32, which contains
  *			a pointer to an array of register definitions, the
@@ -1089,6 +1090,7 @@ struct dwc2_hsotg {
 	struct clk *clk;
 	struct clk *utmi_clk;
 	struct reset_control *reset;
+	struct reset_control *reset_ahb;
 	struct reset_control *reset_ecc;
 
 	unsigned int queuing_high_bandwidth:1;
