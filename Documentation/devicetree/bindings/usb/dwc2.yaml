@@ -12,6 +12,39 @@ maintainers:
 allOf:
   - $ref: usb-drd.yaml#
   - $ref: usb-hcd.yaml#
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3026-usb
+    then:
+      properties:
+        clocks:
+          items:
+            - description: OTG bus clock
+            - description: UTMI clock from the USB PHY
+        clock-names:
+          minItems: 2
+        resets:
+          items:
+            - description: OTG core reset
+            - description: AHB interface reset
+        reset-names:
+          items:
+            - const: dwc2
+            - const: dwc2-ahb
+      required:
+        - resets
+        - reset-names
+        - phys
+        - phy-names
+    else:
+      properties:
+        reset-names:
+          items:
+            - const: dwc2
+            - const: dwc2-ecc
+          minItems: 1
 
 properties:
   compatible:
@@ -26,7 +59,9 @@ properties:
       - const: ingenic,x1830-otg
       - const: ingenic,x2000-otg
       - items:
-          - const: rockchip,rk3066-usb
+          - enum:
+              - rockchip,rk3026-usb
+              - rockchip,rk3066-usb
           - const: snps,dwc2
       - items:
           - enum:
@@ -94,16 +129,12 @@ properties:
     maxItems: 1
 
   resets:
-    items:
-      - description: common reset
-      - description: ecc reset
     minItems: 1
+    maxItems: 2
 
   reset-names:
-    items:
-      - const: dwc2
-      - const: dwc2-ecc
     minItems: 1
+    maxItems: 2
 
   phys:
     maxItems: 1
