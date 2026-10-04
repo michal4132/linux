@@ -400,11 +400,17 @@ static int
 rockchip_usb2phy_clk480m_register(struct rockchip_usb2phy *rphy)
 {
 	struct device_node *node = rphy->dev->of_node;
+	const struct rockchip_usb2phy_cfg *cfg = rphy->phy_cfg;
 	struct clk_init_data init = {};
 	struct clk *refclk = NULL;
 	const char *clk_name;
 	int i;
 	int ret = 0;
+
+	/* Do not register an output clock without a control description. */
+	if (cfg->clkout_ctl.enable == cfg->clkout_ctl.disable &&
+	    cfg->clkout_ctl_phy.enable == cfg->clkout_ctl_phy.disable)
+		return 0;
 
 	init.flags = 0;
 	init.name = "clk_usbphy_480m";
@@ -682,6 +688,34 @@ static void rockchip_usb2phy_otg_sm_work(struct work_struct *work)
 
 	vbus_attach = property_enabled(rphy->grf,
 				       &rport->port_cfg->utmi_bvalid);
+
+	/* Older PHYs can report VBUS but have no charger detection controls. */
+	if (rphy->phy_cfg->chg_det.opmode.enable ==
+	    rphy->phy_cfg->chg_det.opmode.disable) {
+		bool host = rport->mode == USB_DR_MODE_OTG &&
+			    extcon_get_state(rphy->edev, EXTCON_USB_HOST) > 0;
+		bool connected = vbus_attach && !host;
+		int ret;
+
+		if (host || connected)
+			ret = rockchip_usb2phy_power_on(rport->phy);
+		else
+			ret = rockchip_usb2phy_power_off(rport->phy);
+
+		if (!ret) {
+			rport->state = host ? OTG_STATE_A_HOST :
+				       connected ? OTG_STATE_B_PERIPHERAL :
+						   OTG_STATE_B_IDLE;
+			if (rport->vbus_attached != connected) {
+				rport->vbus_attached = connected;
+				extcon_set_state_sync(rphy->edev, EXTCON_USB,
+						      connected);
+			}
+		}
+		if (connected || ret)
+			schedule_delayed_work(&rport->otg_sm_work, OTG_SCHEDULE_DELAY);
+		return;
+	}
 
 	sch_work = false;
 	notify_charger = false;
@@ -1087,7 +1121,8 @@ static irqreturn_t rockchip_usb2phy_id_irq(int irq, void *data)
 		property_enable(rphy->grf, &rport->port_cfg->idrise_det_clr, true);
 
 	id = property_enabled(rphy->grf, &rport->port_cfg->utmi_id);
-	extcon_set_state_sync(rphy->edev, EXTCON_USB_HOST, !id);
+	extcon_set_state_sync(rphy->edev, EXTCON_USB_HOST,
+			      !id && rport->mode == USB_DR_MODE_OTG);
 
 	return IRQ_HANDLED;
 }
@@ -1287,6 +1322,15 @@ static int rockchip_otg_event(struct notifier_block *nb,
 	return NOTIFY_DONE;
 }
 
+static void rockchip_usb2phy_otg_work_disable(void *data)
+{
+	struct rockchip_usb2phy_port *rport = data;
+
+	/* The two workers may schedule each other. */
+	disable_delayed_work_sync(&rport->otg_sm_work);
+	disable_delayed_work_sync(&rport->chg_work);
+}
+
 static int rockchip_usb2phy_otg_port_init(struct rockchip_usb2phy *rphy,
 					  struct rockchip_usb2phy_port *rport,
 					  struct device_node *child_np)
@@ -1318,6 +1362,12 @@ static int rockchip_usb2phy_otg_port_init(struct rockchip_usb2phy *rphy,
 	INIT_DELAYED_WORK(&rport->chg_work, rockchip_chg_detect_work);
 	INIT_DELAYED_WORK(&rport->otg_sm_work, rockchip_usb2phy_otg_sm_work);
 
+	/* Release event sources before draining work and destroying the PHY. */
+	ret = devm_add_action_or_reset(rphy->dev, rockchip_usb2phy_otg_work_disable,
+				       rport);
+	if (ret)
+		goto out;
+
 	ret = rockchip_usb2phy_port_irq_init(rphy, rport, child_np);
 	if (ret) {
 		dev_err(rphy->dev, "failed to init irq for host port\n");
@@ -1337,7 +1387,8 @@ static int rockchip_usb2phy_otg_port_init(struct rockchip_usb2phy *rphy,
 		if (!of_property_present(rphy->dev->of_node, "extcon")) {
 			/* do initial sync of usb state */
 			id = property_enabled(rphy->grf, &rport->port_cfg->utmi_id);
-			extcon_set_state_sync(rphy->edev, EXTCON_USB_HOST, !id);
+			extcon_set_state_sync(rphy->edev, EXTCON_USB_HOST,
+					      !id && rport->mode == USB_DR_MODE_OTG);
 		}
 	}
 
@@ -1504,6 +1555,84 @@ put_child:
 	return ret;
 }
 
+static int rk3026_usb2phy_tuning(struct rockchip_usb2phy *rphy)
+{
+	struct reset_control_bulk_data resets[] = {
+		{ .id = "por" }, { .id = "utmi0" }, { .id = "utmi1" },
+	};
+	const unsigned int phy_regs[] = { 0x17c, 0x194 };
+	int i, ret;
+
+	/* Both UTMI references are needed when releasing the shared POR. */
+	if (rphy->num_clks != 2)
+		return dev_err_probe(rphy->dev, -EINVAL, "two PHY clocks required\n");
+	for (i = 0; i < rphy->num_clks; i++) {
+		if (clk_get_rate(rphy->clks[i].clk) != 12000000)
+			return dev_err_probe(rphy->dev, -EINVAL,
+					     "12 MHz PHY references required\n");
+	}
+
+	for (i = 0; i < ARRAY_SIZE(resets); i++) {
+		resets[i].rstc = devm_reset_control_get_exclusive(rphy->dev,
+								  resets[i].id);
+		if (IS_ERR(resets[i].rstc))
+			return dev_err_probe(rphy->dev, PTR_ERR(resets[i].rstc),
+					     "failed to get %s reset\n", resets[i].id);
+	}
+
+	/* Select USB instead of UART bypass, then apply the analog tuning. */
+	ret = regmap_write(rphy->grf, 0x190, 0x30000000);
+	if (ret)
+		goto err_reset;
+	/* Enable OTG pre-emphasis. */
+	ret = regmap_write(rphy->grf, 0x280, 0x00070007);
+	if (ret)
+		goto err_reset;
+	/* Set the host disconnect threshold to 575 mV. */
+	ret = regmap_write(rphy->grf, 0x2bc, 0x78000000);
+	if (ret)
+		goto err_reset;
+
+	/* Reset both PHYs once, before publishing either port to consumers. */
+	for (i = 0; i < ARRAY_SIZE(phy_regs); i++) {
+		ret = regmap_write(rphy->grf, phy_regs[i], 0x00030001);
+		if (ret)
+			goto err_reset;
+	}
+	ret = reset_control_bulk_assert(ARRAY_SIZE(resets), resets);
+	if (ret)
+		goto err_reset;
+	usleep_range(15, 30);
+
+	for (i = 0; i < ARRAY_SIZE(phy_regs); i++) {
+		ret = regmap_write(rphy->grf, phy_regs[i], 0x00030002);
+		if (ret)
+			goto err_reset;
+	}
+	usleep_range(1500, 2000);
+
+	ret = reset_control_deassert(resets[0].rstc);
+	if (ret)
+		goto err_reset;
+	udelay(2);
+	ret = reset_control_bulk_deassert(2, &resets[1]);
+	if (ret)
+		goto err_reset;
+
+	ret = regmap_write(rphy->grf, 0x17c, 0x007f0055);
+	if (ret)
+		goto err_reset;
+	ret = regmap_write(rphy->grf, 0x194, 0x01ff01d5);
+	if (ret)
+		goto err_reset;
+
+	return 0;
+
+err_reset:
+	reset_control_bulk_assert(ARRAY_SIZE(resets), resets);
+	return ret;
+}
+
 static int rk3128_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 {
 	/* Turn off differential receiver in suspend mode */
@@ -1616,6 +1745,33 @@ static int rk3588_usb2phy_tuning(struct rockchip_usb2phy *rphy)
 
 	return ret;
 }
+
+static const struct rockchip_usb2phy_cfg rk3026_phy_cfgs[] = {
+	{
+		.reg = 0x17c,
+		.num_ports = 1,
+		.phy_tuning = rk3026_usb2phy_tuning,
+		/* No separate 480 MHz output control is described for RK3026. */
+		.port_cfgs = {
+			[USB2PHY_PORT_OTG] = {
+				.phy_sus = { 0x017c, 6, 0, 0x54, 0x55 },
+				.bvalid_det_en = { 0x017c, 14, 14, 0, 1 },
+				.bvalid_det_st = { 0x017c, 15, 15, 0, 1 },
+				.bvalid_det_clr = { 0x017c, 15, 15, 0, 1 },
+				.idfall_det_en = { 0x01a0, 2, 2, 0, 1 },
+				.idfall_det_st = { 0x01a0, 3, 3, 0, 1 },
+				.idfall_det_clr = { 0x01a0, 3, 3, 0, 1 },
+				.idrise_det_en = { 0x01a0, 0, 0, 0, 1 },
+				.idrise_det_st = { 0x01a0, 1, 1, 0, 1 },
+				.idrise_det_clr = { 0x01a0, 1, 1, 0, 1 },
+				.utmi_bvalid = { 0x014c, 7, 7, 0, 1 },
+				.utmi_id = { 0x014c, 10, 10, 0, 1 },
+				.utmi_ls = { 0x014c, 9, 8, 0, 1 },
+			},
+		},
+	},
+	{ /* sentinel */ }
+};
 
 static const struct rockchip_usb2phy_cfg rk3036_phy_cfgs[] = {
 	{
@@ -2368,6 +2524,7 @@ static const struct rockchip_usb2phy_cfg rv1108_phy_cfgs[] = {
 
 static const struct of_device_id rockchip_usb2phy_dt_match[] = {
 	{ .compatible = "rockchip,px30-usb2phy", .data = &rk3328_phy_cfgs },
+	{ .compatible = "rockchip,rk3026-usb2phy", .data = &rk3026_phy_cfgs },
 	{ .compatible = "rockchip,rk3036-usb2phy", .data = &rk3036_phy_cfgs },
 	{ .compatible = "rockchip,rk3128-usb2phy", .data = &rk3128_phy_cfgs },
 	{ .compatible = "rockchip,rk3228-usb2phy", .data = &rk3228_phy_cfgs },
