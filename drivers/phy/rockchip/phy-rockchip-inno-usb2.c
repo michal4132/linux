@@ -169,6 +169,8 @@ struct rockchip_usb2phy_port_cfg {
  * struct rockchip_usb2phy_cfg - usb-phy configuration.
  * @reg: the address offset of grf for usb-phy config.
  * @num_ports: specify how many ports that the phy has.
+ * @utmi_clk_mul: UTMI output rate multiplier relative to the PHY0 reference.
+ * @utmi_clk_div: UTMI output rate divisor, or zero when not described.
  * @phy_tuning: phy default parameters tuning.
  * @clkout_ctl: register to enable output clk of phy, when set in GRF
  * @clkout_ctl_phy: register to enable output clk of phy, when set inside phy
@@ -178,6 +180,8 @@ struct rockchip_usb2phy_port_cfg {
 struct rockchip_usb2phy_cfg {
 	unsigned int	reg;
 	unsigned int	num_ports;
+	unsigned int	utmi_clk_mul;
+	unsigned int	utmi_clk_div;
 	int (*phy_tuning)(struct rockchip_usb2phy *rphy);
 	struct usb2phy_reg	clkout_ctl;
 	struct usb2phy_reg	clkout_ctl_phy;
@@ -454,6 +458,44 @@ err_clk_provider:
 	clk_unregister(rphy->clk480m);
 err_ret:
 	return ret;
+}
+
+static void rockchip_usb2phy_utmi_clk_remove(void *data)
+{
+	of_clk_del_provider(data);
+}
+
+static int rockchip_usb2phy_utmi_clk_register(struct rockchip_usb2phy *rphy,
+					      struct device_node *np)
+{
+	const struct rockchip_usb2phy_cfg *cfg = rphy->phy_cfg;
+	struct device *dev = rphy->dev;
+	struct clk_hw *hw;
+	const char *name;
+	int ret;
+
+	if (!cfg->utmi_clk_div || !of_property_present(np, "#clock-cells"))
+		return 0;
+
+	name = devm_kasprintf(dev, GFP_KERNEL, "%s-%s-utmi", dev_name(dev), np->name);
+	if (!name)
+		return -ENOMEM;
+
+	/*
+	 * Describe the nominal output rate, without a separate gate. The USB
+	 * controller must also power on its PHY to make this clock available.
+	 */
+	hw = devm_clk_hw_register_fixed_factor_index(dev, name, 0, 0,
+						     cfg->utmi_clk_mul, cfg->utmi_clk_div);
+	if (IS_ERR(hw))
+		return PTR_ERR(hw);
+
+	ret = of_clk_add_hw_provider(np, of_clk_hw_simple_get, hw);
+	if (ret)
+		return ret;
+
+	/* The child-node provider must be removed before its clock hardware. */
+	return devm_add_action_or_reset(dev, rockchip_usb2phy_utmi_clk_remove, np);
 }
 
 static int rockchip_usb2phy_extcon_register(struct rockchip_usb2phy *rphy)
@@ -1526,6 +1568,12 @@ static int rockchip_usb2phy_probe(struct platform_device *pdev)
 				goto put_child;
 		}
 
+		ret = rockchip_usb2phy_utmi_clk_register(rphy, child_np);
+		if (ret) {
+			dev_err_probe(dev, ret, "failed to register UTMI output clock\n");
+			goto put_child;
+		}
+
 next_child:
 		/* to prevent out of boundary */
 		if (++index >= rphy->phy_cfg->num_ports) {
@@ -1750,6 +1798,9 @@ static const struct rockchip_usb2phy_cfg rk3026_phy_cfgs[] = {
 	{
 		.reg = 0x17c,
 		.num_ports = 1,
+		/* The 16-bit UTMI interface runs at 30 MHz with a 12 MHz reference. */
+		.utmi_clk_mul = 5,
+		.utmi_clk_div = 2,
 		.phy_tuning = rk3026_usb2phy_tuning,
 		/* No separate 480 MHz output control is described for RK3026. */
 		.port_cfgs = {
