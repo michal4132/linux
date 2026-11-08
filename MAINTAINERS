@@ -2704,6 +2704,7 @@ F:	drivers/usb/musb/anyka-ev330.c
 F:	include/dt-bindings/clock/anyka,ak3918ev330.h
 F:	include/dt-bindings/reset/anyka,ak3918ev330.h
 F:	include/linux/soc/anyka/
+F:	include/uapi/linux/anyka-ev330-*.h
 
 ARM/APPLE MACHINE SOUND DRIVERS
 M:	Martin Povišer <povik+lin@cutebit.org>

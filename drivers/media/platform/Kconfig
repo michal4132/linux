@@ -94,4 +94,6 @@ source "drivers/media/platform/verisilicon/Kconfig"
 source "drivers/media/platform/via/Kconfig"
 source "drivers/media/platform/xilinx/Kconfig"
 
+source "drivers/media/platform/anyka/Kconfig"
+
 endif # MEDIA_PLATFORM_DRIVERS

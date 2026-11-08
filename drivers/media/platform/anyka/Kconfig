@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config VIDEO_ANYKA_EV330
+	tristate "Anyka AK3918EV330 camera capture"
+	depends on ARCH_ANYKA_EV330 || COMPILE_TEST
+	depends on VIDEO_DEV && MEDIA_CONTROLLER
+	depends on COMMON_CLK && RESET_CONTROLLER
+	select V4L2_FWNODE
+	select VIDEOBUF2_VMALLOC
+	select VIDEOBUF2_DMA_CONTIG
+	help
+	  Capture 2304x1296 RAW10 from the two-lane MIPI0 input on EV330.
+	  The ISP's packed output is converted to unpacked Bayer in software.
+	  Buffers are delivered through V4L2 MMAP streaming with interrupt
+	  completion. The ISP exposes shared input cropping and two scaled
+	  YUV420 or NV12 outputs with independent capture queues and packing.
+	  Processed capture uses DMA-contiguous buffers with DMA-BUF support
+	  and requires a 320 MHz ISP clock. The module is named ev330-csi.
+
