@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/mmc/anyka,ak3918ev330-mmc.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Anyka AK3918EV330 SD host
+
+maintainers:
+  - Michał Bogdziewicz <michal@bogdziewicz.xyz>
+
+description: |
+  One-bit SD host with CPU FIFO reads and optional L2 DMA reads and writes.
+  Card power remains inherited from the bootloader. Clock, reset, pinctrl
+  and optional card-detect GPIO use their providers. L2 DMA uses a shared
+  provider. SD High Speed is supported up to 50 MHz.
+
+allOf:
+  - $ref: mmc-controller.yaml#
+
+properties:
+  compatible:
+    const: anyka,ak3918ev330-mmc
+  reg:
+    maxItems: 1
+  anyka,l2:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Shared L2 controller for SD0 DMA
+  interrupts:
+    maxItems: 1
+  clocks:
+    maxItems: 1
+  resets:
+    maxItems: 1
+  cd-gpios:
+    maxItems: 1
+  bus-width:
+    const: 1
+  max-frequency:
+    default: 50000000
+    maximum: 50000000
+  cap-sd-highspeed: true
+
+dependencies:
+  anyka,l2: [ interrupts ]
+
+required:
+  - compatible
+  - reg
+  - clocks
+  - bus-width
+
+unevaluatedProperties: false
