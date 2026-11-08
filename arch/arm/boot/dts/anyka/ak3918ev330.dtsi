@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include <dt-bindings/clock/anyka,ak3918ev330.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/reset/anyka,ak3918ev330.h>
+
+/ {
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,arm926ej-s";
+			reg = <0>;
+		};
+	};
+
+	osc12m: clock-12m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <12000000>;
+	};
+
+	intc: interrupt-controller@8000000 {
+		compatible = "anyka,ak3918ev330-intc";
+		reg = <0x08000000 0x50>;
+		interrupt-controller;
+		#interrupt-cells = <2>;
+		#address-cells = <0>;
+	};
+
+	sysintc: system-interrupt-controller {
+		compatible = "anyka,ak3918ev330-system-intc";
+		interrupt-parent = <&intc>;
+		interrupts = <3 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-controller;
+		#interrupt-cells = <2>;
+		#address-cells = <0>;
+	};
+
+	wdt: watchdog@80000e4 {
+		compatible = "anyka,ak3918ev330-wdt";
+		reg = <0x080000e4 0x8>;
+		clocks = <&osc12m>;
+	};
+
+	timer@80000f4 {
+		compatible = "anyka,ak3918ev330-timer";
+		reg = <0x080000f4 0x8>, <0x080000fc 0x8>;
+		reg-names = "event", "source";
+		interrupt-parent = <&sysintc>;
+		interrupts = <15 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&osc12m>;
+	};
+
+	asic: clock-controller@8000008 {
+		compatible = "anyka,ak3918ev330-clocks";
+		reg = <0x08000008 0x1c>, <0x08000004 4>;
+		clocks = <&osc12m>;
+		#clock-cells = <1>;
+		#reset-cells = <1>;
+	};
+
+	uart0: serial@20130000 {
+		compatible = "anyka,ak3918ev330-uart0";
+		reg = <0x20130000 0x20>, <0x48001000 0x100>;
+		reg-names = "uart", "buffers";
+		interrupt-parent = <&intc>;
+		interrupts = <10 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&asic EV330_CLK_UART0>;
+		anyka,l2 = <&l2>;
+		status = "disabled";
+	};
+
+	pins: pinctrl@20170000 {
+		compatible = "anyka,ak3918ev330-pinctrl";
+		reg = <0x20170000 0x24>, <0x080000dc 4>, <0x080000a4 4>,
+		      <0x08000078 4>, <0x08000074 4>, <0x08000080 4>,
+		      <0x08000084 4>, <0x080000e0 4>;
+		reg-names = "gpio", "sd-mux", "analog-mux", "wifi-mux", "i2c-mux",
+			    "pull0", "pull1", "pull3";
+		gpio-controller;
+		#gpio-cells = <2>;
+		gpio-ranges = <&pins 0 0 86>;
+
+		sd0_pins: sd0-pins {
+			function = "sd0";
+			groups = "sd0-1bit";
+		};
+
+		i2c0_pins: i2c0-pins {
+			function = "i2c0";
+			groups = "i2c0";
+		};
+
+		csi0_sclk_pins: csi0-sclk-pins {
+			function = "csi0-sclk";
+			groups = "csi0-sclk";
+		};
+
+		mipi0_pins: mipi0-pins {
+			function = "mipi0-2lane";
+			groups = "mipi0-2lane";
+		};
+	};
+
+	mmc0: mmc@20100000 {
+		compatible = "anyka,ak3918ev330-mmc";
+		reg = <0x20100000 0x48>;
+		clocks = <&asic EV330_CLK_SD0>;
+		resets = <&asic EV330_RESET_SD0>;
+		interrupt-parent = <&intc>;
+		interrupts = <4 IRQ_TYPE_LEVEL_HIGH>;
+		anyka,l2 = <&l2>;
+		status = "disabled";
+	};
+
+	aes: crypto@20180000 {
+		compatible = "anyka,ak3918ev330-aes";
+		reg = <0x20180000 0x100>;
+		interrupt-parent = <&intc>;
+		interrupts = <17 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&asic EV330_CLK_AES>;
+		resets = <&asic EV330_RESET_AES>;
+	};
+
+	l2: l2-buffer@20140000 {
+		compatible = "anyka,ak3918ev330-l2";
+		reg = <0x20140000 0xac>;
+		interrupt-parent = <&intc>;
+		interrupts = <12 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&asic EV330_CLK_L2>;
+	};
+
+	usb0: usb@20200000 {
+		compatible = "anyka,ak3918ev330-musb";
+		reg = <0x20200000 0x1000>, <0x08000058 4>, <0x08000034 4>;
+		reg-names = "musb", "phy-control", "usb-signals";
+		interrupt-parent = <&intc>;
+		interrupts = <18 IRQ_TYPE_LEVEL_HIGH>, <19 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "mc", "dma";
+		anyka,l2 = <&l2>;
+		clocks = <&asic EV330_CLK_USB>;
+		resets = <&asic EV330_RESET_USB>;
+		status = "disabled";
+	};
+
+	i2c0: i2c@20150000 {
+		compatible = "anyka,ak3918ev330-i2c";
+		reg = <0x20150000 0x20>;
+		clocks = <&asic EV330_CLK_I2C0>;
+		resets = <&asic EV330_RESET_I2C0>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "disabled";
+	};
+
+	csi: csi@20000000 {
+		compatible = "anyka,ak3918ev330-csi";
+		reg = <0x20000000 0x2000>, <0x20400000 0x1000>;
+		reg-names = "isp", "mipi";
+		interrupt-parent = <&intc>;
+		interrupts = <1 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&asic EV330_CLK_MIPI0>, <&asic EV330_CLK_ISP>,
+			 <&asic EV330_CLK_CSI0_PCLK>;
+		clock-names = "mipi", "isp", "pclk";
+		resets = <&asic EV330_RESET_MIPI0>, <&asic EV330_RESET_ISP>;
+		reset-names = "mipi", "isp";
+		status = "disabled";
+	};
+
+	encoder: video-codec@20020000 {
+		compatible = "anyka,ak3918ev330-encoder";
+		reg = <0x20020000 0x10000>;
+		interrupt-parent = <&intc>;
+		interrupts = <2 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&asic EV330_CLK_ENCODER>;
+		resets = <&asic EV330_RESET_ENCODER>;
+		status = "disabled";
+	};
+};

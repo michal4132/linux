@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+
+#include "ak3918ev330.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+/ {
+	model = "Anyka AK3918EN080 V330L";
+	compatible = "anyka,ak3918ev330";
+
+	aliases {
+		serial0 = &uart0;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys-polled";
+		pinctrl-names = "default";
+		pinctrl-0 = <&reset_key_pins>;
+		poll-interval = <20>;
+
+		key-reset {
+			label = "Reset";
+			gpios = <&pins 5 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+			debounce-interval = <40>;
+		};
+	};
+
+	ir-cut {
+		compatible = "gpio-ir-cut";
+		control-gpios = <&pins 42 GPIO_ACTIVE_HIGH>, <&pins 41 GPIO_ACTIVE_HIGH>;
+		pulse-duration-ms = <500>;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led-0 {
+			gpios = <&pins 34 GPIO_ACTIVE_HIGH>;
+			function = LED_FUNCTION_STATUS;
+			default-state = "off";
+		};
+
+		led-1 {
+			gpios = <&pins 79 GPIO_ACTIVE_HIGH>;
+			color = <LED_COLOR_ID_IR>;
+			function = LED_FUNCTION_TORCH;
+			default-state = "off";
+		};
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x80000000 0x04000000>;
+	};
+
+	stepper-pan {
+		compatible = "gpio-stepper";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pan_pins>;
+		phase-gpios = <&pins 80 GPIO_ACTIVE_HIGH>, <&pins 81 GPIO_ACTIVE_HIGH>,
+			      <&pins 66 GPIO_ACTIVE_HIGH>, <&pins 9 GPIO_ACTIVE_HIGH>;
+		travel-steps = <4096>;
+		max-step-rate-hz = <600>;
+		default-step-rate-hz = <600>;
+		home-overdrive-steps = <32>;
+	};
+
+	stepper-tilt {
+		compatible = "gpio-stepper";
+		phase-gpios = <&pins 67 GPIO_ACTIVE_HIGH>, <&pins 6 GPIO_ACTIVE_HIGH>,
+			      <&pins 7 GPIO_ACTIVE_HIGH>, <&pins 8 GPIO_ACTIVE_HIGH>;
+		travel-steps = <2230>;
+		max-step-rate-hz = <600>;
+		default-step-rate-hz = <600>;
+		home-overdrive-steps = <32>;
+	};
+};
+
+&asic {
+	assigned-clocks = <&asic EV330_CLK_CORE_PLL>;
+	assigned-clock-rates = <640000000>;
+};
+
+&uart0 {
+	status = "okay";
+};
+
+&mmc0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&sd0_pins>;
+	cd-gpios = <&pins 84 GPIO_ACTIVE_LOW>;
+	bus-width = <1>;
+	status = "okay";
+};
+
+&pins {
+	pan_pins: pan-pins {
+		pins = "gpio80", "gpio81";
+		bias-disable;
+	};
+
+	reset_key_pins: reset-key-pins {
+		pins = "gpio5";
+		bias-pull-up;
+	};
+
+	wifi-enable-hog {
+		gpio-hog;
+		gpios = <69 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "wifi-enable";
+	};
+};
+
+&usb0 {
+	dr_mode = "host";
+	status = "okay";
+};
+
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0_pins>;
+	clock-frequency = <100000>;
+	status = "okay";
+
+	sensor@30 {
+		compatible = "smartsens,sc3332";
+		reg = <0x30>;
+		clocks = <&asic EV330_CLK_CSI0_SCLK>;
+		clock-names = "xclk";
+		assigned-clocks = <&asic EV330_CLK_CSI0_SCLK>;
+		assigned-clock-rates = <24000000>;
+		reset-gpios = <&pins 49 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&csi0_sclk_pins>;
+
+		port {
+			sensor_out: endpoint {
+				remote-endpoint = <&csi_in>;
+				data-lanes = <1 2>;
+				link-frequencies = /bits/ 64 <210000000>;
+			};
+		};
+	};
+};
+
+&csi {
+	pinctrl-names = "default";
+	pinctrl-0 = <&mipi0_pins>;
+	status = "okay";
+
+	port {
+		csi_in: endpoint {
+			remote-endpoint = <&sensor_out>;
+			data-lanes = <1 2>;
+			link-frequencies = /bits/ 64 <210000000>;
+		};
+	};
+};
+
+&encoder {
+	status = "okay";
+};
+
+&wdt {
+	timeout-sec = <60>;
+};
