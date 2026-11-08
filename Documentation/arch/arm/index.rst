@@ -31,6 +31,8 @@ SoC-specific documents
 .. toctree::
    :maxdepth: 1
 
+   anyka
+
    google/chromebook-boot-flow
 
    ixp4xx
