@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/media/anyka,ak3918ev330-encoder.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Anyka AK3918EV330 video encoder
+
+maintainers:
+  - Michał Bogdziewicz <michal@bogdziewicz.xyz>
+
+properties:
+  compatible:
+    const: anyka,ak3918ev330-encoder
+  reg:
+    maxItems: 1
+  interrupts:
+    maxItems: 1
+  clocks:
+    maxItems: 1
+  resets:
+    maxItems: 1
+
+required:
+  - compatible
+  - reg
+  - interrupts
+  - clocks
+  - resets
+
+additionalProperties: false
