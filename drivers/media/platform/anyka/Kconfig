@@ -16,3 +16,15 @@ config VIDEO_ANYKA_EV330
 	  Processed capture uses DMA-contiguous buffers with DMA-BUF support
 	  and requires a 320 MHz ISP clock. The module is named ev330-csi.
 
+config VIDEO_ANYKA_EV330_ENCODER
+	bool "Anyka AK3918EV330 H.264 and HEVC encoder"
+	depends on ARCH_ANYKA_EV330 || COMPILE_TEST
+	depends on VIDEO_DEV && COMMON_CLK && RESET_CONTROLLER
+	select V4L2_MEM2MEM_DEV
+	select VIDEOBUF2_DMA_CONTIG
+	help
+	  Stateful V4L2 mem2mem encoder for NV12 frames from 64x64 up to
+	  2304x1296, producing H.264 Main or HEVC Main profile streams with
+	  I and P pictures. Rate control supports constant QP, VBR and CBR.
+	  B pictures are not supported.
+
