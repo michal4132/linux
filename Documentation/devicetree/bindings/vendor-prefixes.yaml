@@ -144,6 +144,8 @@ patternProperties:
     description: Shanghai Anlogic Infotech Co., Ltd.
   "^anvo,.*":
     description: Anvo-Systems Dresden GmbH
+  "^anyka,.*":
+    description: Anyka
   "^aoly,.*":
     description: Shenzhen Aoly Technology Co., Ltd.
   "^aosong,.*":
