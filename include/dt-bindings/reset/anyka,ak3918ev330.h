@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause) */
+#ifndef _DT_BINDINGS_RESET_ANYKA_AK3918EV330_H
+#define _DT_BINDINGS_RESET_ANYKA_AK3918EV330_H
+
+#define EV330_RESET_SD0	0
+#define EV330_RESET_USB	1
+#define EV330_RESET_I2C0	2
+#define EV330_RESET_MIPI0	3
+#define EV330_RESET_ISP	4
+#define EV330_RESET_ENCODER	5
+
+#define EV330_RESET_AES	6
+
+#endif

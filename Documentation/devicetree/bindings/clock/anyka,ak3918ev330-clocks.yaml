@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/clock/anyka,ak3918ev330-clocks.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Anyka AK3918EV330 ASIC clocks and resets
+
+maintainers:
+  - Michał Bogdziewicz <michal@bogdziewicz.xyz>
+
+description: |
+  The ASIC PLL and divider configuration supplies SD0 and UART0. This
+  provider decodes the PLL and dividers, and controls the nine active-low
+  clock gates. Index 0 is SD0, index 1 is UART0, index 2 is L2 and
+  index 3 is USB.
+  Clock index 4 is I2C0. Index 5 is the CSI0 sensor clock, with a
+  programmable divider from the bootloader-configured peripheral PLL.
+  Indices 6 and 7 gate MIPI0 and ISP. Index 8 is the internal CSI0 clock,
+  derived from the peripheral PLL with the input fixed to MIPI0.
+  Clock index 9 gates the encoder. Index 10 is the core PLL. Its validated
+  640 MHz video operating point may be selected with assigned-clock-rates
+  during provider initialization, before consumers configure their divisors.
+  Runtime core rate changes are not supported. Clock index 11 gates AES.
+  Reset indices 0 through 5 are SD0, USB, I2C0, MIPI0, ISP and encoder; all are
+  active high. Reset index 6 resets AES.
+  The register window starts at system-control offset 0x08 and ends
+  before the IRQ enable register at offset 0x24. Other gates and resets
+  are preserved and are not exposed by this provider. The optional second
+  register window supplies the CPU PLL update request and is needed to
+  change the core rate.
+
+properties:
+  compatible:
+    const: anyka,ak3918ev330-clocks
+  reg:
+    minItems: 1
+    items:
+      - description: Core and peripheral PLL, gate and reset registers
+      - description: CPU PLL register containing the core-rate update request
+  clocks:
+    maxItems: 1
+    description: 12 MHz crystal reference
+  '#clock-cells':
+    const: 1
+    description: Clock IDs are defined in dt-bindings/clock/anyka,ak3918ev330.h.
+  '#reset-cells':
+    const: 1
+    description: Reset IDs are defined in dt-bindings/reset/anyka,ak3918ev330.h.
+
+required:
+  - compatible
+  - reg
+  - clocks
+  - '#clock-cells'
+  - '#reset-cells'
+
+additionalProperties: false

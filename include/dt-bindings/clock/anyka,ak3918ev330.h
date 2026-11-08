@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause) */
+#ifndef _DT_BINDINGS_CLK_ANYKA_AK3918EV330_H
+#define _DT_BINDINGS_CLK_ANYKA_AK3918EV330_H
+
+#define EV330_CLK_SD0	0
+#define EV330_CLK_UART0	1
+#define EV330_CLK_L2	2
+#define EV330_CLK_USB	3
+#define EV330_CLK_I2C0	4
+#define EV330_CLK_CSI0_SCLK	5
+#define EV330_CLK_MIPI0	6
+#define EV330_CLK_ISP	7
+#define EV330_CLK_CSI0_PCLK	8
+#define EV330_CLK_ENCODER	9
+#define EV330_CLK_CORE_PLL	10
+
+#define EV330_CLK_AES	11
+
+#endif
