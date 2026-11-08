@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config ARCH_ANYKA_EV330
+	bool "Anyka AK3918EV330 support"
+	depends on ARCH_MULTI_V5
+	select CPU_ARM926T
+	select PINCTRL
+	select COMMON_CLK
+	select TIMER_OF
+	help
+	  Support the ARM926-based Anyka AK3918EV330 platform.
+	  DDR, initial PLL settings and UART pinmux must be configured by
+	  the bootloader. Peripheral drivers provide serial, SD, USB and
+	  camera support; unsupported power and pull settings are inherited.
