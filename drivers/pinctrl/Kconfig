@@ -8,6 +8,18 @@ menuconfig PINCTRL
 
 if PINCTRL
 
+config PINCTRL_ANYKA_EV330
+	bool "Anyka EV330 pin control"
+	default y
+	depends on ARCH_ANYKA_EV330
+	select PINMUX
+	select GENERIC_PINCONF
+	select GPIOLIB
+	help
+	  Configure SD0, I2C0, sensor clock and two-lane MIPI0 pin groups,
+	  the board GPIOs and the pad pull resistors. GPIO interrupts are not
+	  implemented.
+
 config GENERIC_PINCTRL_GROUPS
 	bool
 
