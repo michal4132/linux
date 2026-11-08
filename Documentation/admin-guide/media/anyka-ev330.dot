@@ -1,0 +1,14 @@
+digraph board {
+	rankdir=TB
+	n00000001 [label="{{<port0> 0} | ev330-isp\n | {<port1> 1}}", shape=Mrecord, style=filled, fillcolor=green]
+	n00000001:port1 -> n00000004:port0
+	n00000001:port1 -> n00000007:port0 [style=dashed]
+	n00000004 [label="{{<port0> 0} | ev330-resizer-main\n | {<port1> 1}}", shape=Mrecord, style=filled, fillcolor=green]
+	n00000004:port1 -> n0000000a [style=bold]
+	n00000007 [label="{{<port0> 0} | ev330-resizer-sub\n | {<port1> 1}}", shape=Mrecord, style=filled, fillcolor=green]
+	n00000007:port1 -> n0000000c [style=bold]
+	n0000000a [label="ev330-capture\n", shape=box, style=filled, fillcolor=yellow]
+	n0000000c [label="ev330-capture-sub\n", shape=box, style=filled, fillcolor=yellow]
+	n0000000e [label="{{} | sc3332\n | {<port0> 0}}", shape=Mrecord, style=filled, fillcolor=green]
+	n0000000e:port0 -> n00000001:port0 [style=bold]
+}

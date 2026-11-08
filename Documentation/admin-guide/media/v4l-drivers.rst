@@ -10,6 +10,7 @@ Video4Linux (V4L) driver-specific documentation
 	:maxdepth: 2
 
 	amdisp4-1
+	anyka-ev330
 	bttv
 	c3-isp
 	cafe_ccic

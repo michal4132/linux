@@ -2684,6 +2684,7 @@ ARM/ANYKA AK3918EV330 SUPPORT
 M:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
 L:	linux-arm-kernel@lists.infradead.org (moderated for non-subscribers)
 S:	Maintained
+F:	Documentation/admin-guide/media/anyka-ev330.*
 F:	Documentation/arch/arm/anyka.rst
 F:	Documentation/devicetree/bindings/*/anyka,ak3918ev330-*.yaml
 F:	Documentation/devicetree/bindings/arm/anyka.yaml
