@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/* SD0 L2 DMA; UART status shares this controller. */
+/* SD0 and USB L2 DMA; UART status shares this controller. */
 #include <linux/clk.h>
 #include <linux/completion.h>
 #include <linux/dma-mapping.h>
@@ -34,6 +34,13 @@ struct ev330_l2 {
 	/* Protects the shared L2 registers and the transfer ownership state. */
 	spinlock_t lock;
 	struct completion done;
+	void *usb_bounce;
+	dma_addr_t usb_dma;
+	u32 usb_assign_reg;
+	u32 usb_assign_shift;
+	bool usb_owned;
+	bool usb_write;
+	bool usb_poisoned;
 	bool active;
 	bool poisoned;
 	bool write;
@@ -113,6 +120,120 @@ static int ev330_l2_count(unsigned int length, u32 *count)
 	}
 	return -EINVAL;
 }
+
+/*
+ * USB uses buffer 2, leaving SD0's buffer 1 and UART buffers untouched.
+ * No L2 interrupt is needed: the USB backend checks completion asynchronously
+ * after its endpoint DMA interrupt, just as the vendor waits for L2 there.
+ * An owned bounce buffer makes cancellation safe even if L2 fails to drain.
+ */
+int ev330_l2_usb_alloc(struct ev330_l2 *l2, unsigned int ep)
+{
+	unsigned long flags;
+	u32 reg, shift, val;
+
+	if (ep < 1 || ep > 4)
+		return -EINVAL;
+	spin_lock_irqsave(&l2->lock, flags);
+	if (!l2->usb_bounce || l2->usb_owned || l2->usb_poisoned ||
+	    (readl(l2->base + L2_REQUEST) & BIT(26))) {
+		spin_unlock_irqrestore(&l2->lock, flags);
+		return -EBUSY;
+	}
+	l2->usb_owned = true;
+	/* EP1..3 are devices 0..2; EP4 is device 15 in ASSIGN2. */
+	reg = ep == 4 ? 0x94 : L2_ASSIGN;
+	shift = ep == 4 ? 15 : (ep - 1) * 3;
+	l2->usb_assign_reg = reg;
+	l2->usb_assign_shift = shift;
+	val = readl(l2->base + reg);
+	writel((val & ~(7 << shift)) | (2 << shift), l2->base + reg);
+	spin_unlock_irqrestore(&l2->lock, flags);
+	return 0;
+}
+EXPORT_SYMBOL_GPL(ev330_l2_usb_alloc);
+
+void *ev330_l2_usb_buffer(struct ev330_l2 *l2)
+{
+	return l2->usb_bounce;
+}
+EXPORT_SYMBOL_GPL(ev330_l2_usb_buffer);
+
+int ev330_l2_usb_start(struct ev330_l2 *l2, unsigned int length, bool write)
+{
+	unsigned long flags;
+	u32 count;
+
+	if (!l2->usb_owned || l2->usb_poisoned ||
+	    ev330_l2_count(length, &count))
+		return -EINVAL;
+	spin_lock_irqsave(&l2->lock, flags);
+	if (readl(l2->base + L2_REQUEST) & BIT(26)) {
+		spin_unlock_irqrestore(&l2->lock, flags);
+		return -EBUSY;
+	}
+	writel(readl(l2->base + L2_IRQ_ENABLE) & ~BIT(11),
+	       l2->base + L2_IRQ_ENABLE);
+	l2->usb_write = write;
+	writel((readl(l2->base + L2_COMMON) & ~BIT(10)) |
+	       BIT(2) | BIT(18) | (write ? BIT(10) : 0) | BIT(26),
+	       l2->base + L2_COMMON);
+	writel(lower_32_bits(l2->usb_dma), l2->base + 0x08);
+	writel(count, l2->base + 0x48);
+	dma_wmb();
+	writel(readl(l2->base + L2_REQUEST) | BIT(26) | BIT(0),
+	       l2->base + L2_REQUEST);
+	spin_unlock_irqrestore(&l2->lock, flags);
+	return 0;
+}
+EXPORT_SYMBOL_GPL(ev330_l2_usb_start);
+
+bool ev330_l2_usb_done(struct ev330_l2 *l2)
+{
+	return !(readl(l2->base + L2_REQUEST) & BIT(26));
+}
+EXPORT_SYMBOL_GPL(ev330_l2_usb_done);
+
+/* Stop USB DMA before calling; callable under the MUSB spinlock. */
+void ev330_l2_usb_release(struct ev330_l2 *l2)
+{
+	unsigned long flags;
+	unsigned int i;
+
+	if (!l2->usb_owned)
+		return;
+	/* Drain TX or supply RX credits; all accesses stay in the bounce buffer. */
+	for (i = 0; i < 1000 && !ev330_l2_usb_done(l2); i++) {
+		spin_lock_irqsave(&l2->lock, flags);
+		if (l2->usb_write) {
+			writel(readl(l2->base + L2_COMMON) | BIT(26),
+			       l2->base + L2_COMMON);
+		} else {
+			u32 val = readl(l2->base + L2_UART) & ~GENMASK(7, 0);
+
+			/* Buffer 2, status-write enable, eight valid blocks. */
+			writel(val | 2 | BIT(3) | (8 << 4), l2->base + L2_UART);
+			writel(val, l2->base + L2_UART);
+		}
+		spin_unlock_irqrestore(&l2->lock, flags);
+		udelay(1);
+	}
+	spin_lock_irqsave(&l2->lock, flags);
+	if (!ev330_l2_usb_done(l2)) {
+		l2->usb_poisoned = true;
+		dev_err(l2->dev, "USB L2 DMA stuck; quarantining bounce buffer\n");
+	} else {
+		writel(0, l2->base + 0x48);
+		writel((readl(l2->base + L2_COMMON) & ~(BIT(2) | BIT(18))) |
+		       BIT(26), l2->base + L2_COMMON);
+	}
+	/* Buffer 0 is the reserved, unassigned peripheral mapping. */
+	writel(readl(l2->base + l2->usb_assign_reg) &
+	       ~(7 << l2->usb_assign_shift), l2->base + l2->usb_assign_reg);
+	l2->usb_owned = false;
+	spin_unlock_irqrestore(&l2->lock, flags);
+}
+EXPORT_SYMBOL_GPL(ev330_l2_usb_release);
 
 /* The SD host serializes prepare/start/finish/abort for this buffer. */
 int ev330_l2_prepare_write(struct ev330_l2 *l2, struct scatterlist *sg,
@@ -227,6 +348,9 @@ static void ev330_l2_cleanup(void *arg)
 {
 	struct ev330_l2 *l2 = arg;
 
+	ev330_l2_usb_release(l2);
+	if (l2->usb_bounce && !l2->usb_poisoned)
+		dma_free_coherent(l2->dev, L2_SIZE, l2->usb_bounce, l2->usb_dma);
 	if (ev330_l2_abort(l2))
 		return; /* Deliberately retain memory still reachable by hardware. */
 	dma_free_coherent(l2->dev, L2_SIZE, l2->bounce, l2->dma);
@@ -268,6 +392,8 @@ static int ev330_l2_probe(struct platform_device *pdev)
 	l2->bounce = dma_alloc_coherent(dev, L2_SIZE, &l2->dma, GFP_KERNEL);
 	if (!l2->bounce)
 		return -ENOMEM;
+	/* Optional: allocation failure leaves USB on PIO. */
+	l2->usb_bounce = dma_alloc_coherent(dev, L2_SIZE, &l2->usb_dma, GFP_KERNEL);
 	ret = devm_add_action_or_reset(dev, ev330_l2_cleanup, l2);
 	if (ret)
 		return ret;
@@ -291,4 +417,4 @@ static struct platform_driver ev330_l2_driver = {
 };
 module_platform_driver(ev330_l2_driver);
 MODULE_LICENSE("GPL");
-MODULE_DESCRIPTION("Anyka EV330 SD0 L2 DMA and shared UART status");
+MODULE_DESCRIPTION("Anyka EV330 SD0/USB L2 DMA and shared UART status");

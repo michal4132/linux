@@ -21,6 +21,12 @@ int ev330_l2_start(struct ev330_l2 *l2, unsigned int length, bool write);
 int ev330_l2_finish(struct ev330_l2 *l2, struct scatterlist *sg,
 		    unsigned int nents, unsigned int length);
 int ev330_l2_abort(struct ev330_l2 *l2);
+/* Serialized by the USB controller lock; USB owns common buffer 2. */
+int ev330_l2_usb_alloc(struct ev330_l2 *l2, unsigned int ep);
+void *ev330_l2_usb_buffer(struct ev330_l2 *l2);
+int ev330_l2_usb_start(struct ev330_l2 *l2, unsigned int length, bool write);
+bool ev330_l2_usb_done(struct ev330_l2 *l2);
+void ev330_l2_usb_release(struct ev330_l2 *l2);
 #else
 static inline struct ev330_l2 *ev330_l2_get(struct device *dev)
 {
@@ -47,5 +53,19 @@ static inline int ev330_l2_finish(struct ev330_l2 *l2, struct scatterlist *sg,
 }
 
 static inline int ev330_l2_abort(struct ev330_l2 *l2) { return 0; }
+static inline int ev330_l2_usb_alloc(struct ev330_l2 *l2, unsigned int ep)
+{
+	return -ENODEV;
+}
+
+static inline void *ev330_l2_usb_buffer(struct ev330_l2 *l2) { return NULL; }
+static inline int ev330_l2_usb_start(struct ev330_l2 *l2, unsigned int length,
+				     bool write)
+{
+	return -ENODEV;
+}
+
+static inline bool ev330_l2_usb_done(struct ev330_l2 *l2) { return true; }
+static inline void ev330_l2_usb_release(struct ev330_l2 *l2) { }
 #endif
 #endif

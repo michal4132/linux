@@ -7,7 +7,8 @@ config ANYKA_EV330_L2
 	help
 	  Provide SD0 read/write DMA through L2 common buffer 1 and serialize
 	  shared UART status register access. Completion uses the L2 IRQ.
-	  No other DMA clients or fractional transfers are supported yet.
+	  USB bulk transfers use common buffer 2 with polled asynchronous
+	  completion. Fractional transfers are not supported.
 	  Consumers refer to this shared controller through the anyka,l2
 	  device-tree property.
 
