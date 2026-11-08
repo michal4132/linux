@@ -448,6 +448,16 @@ config VIDEO_OV01A10
 	  To compile this driver as a module, choose M here: the
 	  module will be called ov01a10.
 
+config VIDEO_SC3332
+	tristate "SmartSens SC3332 sensor support"
+	depends on PM
+	help
+	  Support the SmartSens SC3332 two-lane MIPI CSI-2 sensor with a
+	  24 MHz input clock. The initial mode is 2304x1296 RAW10 at 25 fps.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called sc3332.
+
 config VIDEO_OV02A10
 	tristate "OmniVision OV02A10 sensor support"
 	help
