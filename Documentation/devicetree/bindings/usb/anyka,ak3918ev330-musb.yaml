@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/usb/anyka,ak3918ev330-musb.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Anyka AK3918EV330 MUSB host controller
+
+maintainers:
+  - Michał Bogdziewicz <michal@bogdziewicz.xyz>
+
+description: |
+  The EV330 integrates a five-endpoint indexed MUSB controller and USB PHY.
+  System-control registers at offsets 0x58 and 0x34 select the PHY operating
+  mode and host signals. Only host operation is currently supported.
+
+properties:
+  compatible:
+    const: anyka,ak3918ev330-musb
+  reg:
+    items:
+      - description: MUSB registers
+      - description: PHY operating mode register
+      - description: USB signal control register
+  reg-names:
+    items:
+      - const: musb
+      - const: phy-control
+      - const: usb-signals
+  interrupts:
+    minItems: 1
+    maxItems: 2
+  interrupt-names:
+    minItems: 1
+    items:
+      - const: mc
+      - const: dma
+  anyka,l2:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Shared L2 provider for bulk DMA
+  clocks:
+    maxItems: 1
+  resets:
+    maxItems: 1
+  dr_mode:
+    const: host
+
+required:
+  - compatible
+  - reg
+  - reg-names
+  - interrupts
+  - interrupt-names
+  - clocks
+  - resets
+  - dr_mode
+
+additionalProperties: false
