@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/interrupt-controller/anyka,ak3918ev330-intc.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Anyka AK3918EV330 interrupt controllers
+
+maintainers:
+  - Michał Bogdziewicz <michal@bogdziewicz.xyz>
+
+description: |
+  The primary bank uses hardware bits 1 through 23. Its bit 3 is the
+  cascade from the system bank, which uses bits 0 through 15. Interrupt
+  specifiers use register bit indices, not the vendor DT's
+  one-based secondary numbering or Linux virtual IRQ numbers. Sources
+  are level-high; the interrupting peripheral clears its own status.
+  System-bank registers are in the primary controller's register window.
+
+properties:
+  compatible:
+    enum:
+      - anyka,ak3918ev330-intc
+      - anyka,ak3918ev330-system-intc
+  reg:
+    maxItems: 1
+  interrupt-controller: true
+  '#interrupt-cells':
+    const: 2
+    description: Hardware register bit index and IRQ_TYPE_LEVEL_HIGH.
+  '#address-cells':
+    const: 0
+  interrupts:
+    maxItems: 1
+
+required:
+  - compatible
+  - interrupt-controller
+  - '#interrupt-cells'
+  - '#address-cells'
+
+allOf:
+  - if:
+      properties:
+        compatible:
+          const: anyka,ak3918ev330-intc
+    then:
+      required:
+        - reg
+      properties:
+        interrupts: false
+    else:
+      required:
+        - interrupts
+      properties:
+        reg: false
+
+additionalProperties: false
