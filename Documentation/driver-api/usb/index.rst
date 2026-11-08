@@ -19,6 +19,7 @@ Linux USB API
    writing_usb_driver
    dwc3
    writing_musb_glue_layer
+   anyka-ev330
    typec
    typec_bus
    usb3-debug-port

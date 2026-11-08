@@ -2689,6 +2689,7 @@ F:	Documentation/arch/arm/anyka.rst
 F:	Documentation/devicetree/bindings/*/anyka,ak3918ev330-*.yaml
 F:	Documentation/devicetree/bindings/arm/anyka.yaml
 F:	Documentation/devicetree/bindings/soc/anyka/
+F:	Documentation/driver-api/usb/anyka-ev330.rst
 F:	arch/arm/boot/dts/anyka/
 F:	arch/arm/configs/anyka_ev330_defconfig
 F:	arch/arm/mach-anyka/
@@ -2701,7 +2702,7 @@ F:	drivers/mmc/host/anyka-ev330.c
 F:	drivers/pinctrl/pinctrl-anyka-ev330.c
 F:	drivers/soc/anyka-ev330-l2.c
 F:	drivers/tty/serial/anyka-ev330.c
-F:	drivers/usb/musb/anyka-ev330.c
+F:	drivers/usb/musb/anyka-ev330*
 F:	include/dt-bindings/clock/anyka,ak3918ev330.h
 F:	include/dt-bindings/reset/anyka,ak3918ev330.h
 F:	include/linux/soc/anyka/

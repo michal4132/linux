@@ -34,3 +34,7 @@ musb_hdrc-$(CONFIG_USB_INVENTRA_DMA)		+= musbhsdma.o
 musb_hdrc-$(CONFIG_USB_TUSB_OMAP_DMA)		+= tusb6010_omap.o
 musb_hdrc-$(CONFIG_USB_UX500_DMA)		+= ux500_dma.o
 musb_hdrc-$(CONFIG_USB_TI_CPPI41_DMA)		+= musb_cppi41.o
+
+obj-$(CONFIG_USB_MUSB_ANYKA_EV330) += anyka-ev330-musb.o
+anyka-ev330-musb-y := anyka-ev330.o
+anyka-ev330-musb-$(CONFIG_USB_ANYKA_EV330_DMA) += anyka-ev330-dma.o

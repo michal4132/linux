@@ -61,6 +61,16 @@ endchoice
 
 comment "Platform Glue Layer"
 
+config USB_MUSB_ANYKA_EV330
+	tristate "Anyka AK3918EV330"
+	depends on ARCH_ANYKA_EV330 || COMPILE_TEST
+	depends on OF && USB_MUSB_HOST
+	help
+	  Enable the host-only MUSB controller on Anyka AK3918EV330.
+	  The board supplies VBUS. High-speed bulk transfers can use L2 DMA.
+	  The driver configures the EV330 PHY and shared FIFO interrupts.
+	  Peripheral and dual-role operation are not supported.
+
 config USB_MUSB_SUNXI
 	tristate "Allwinner (sunxi)"
 	depends on ARCH_SUNXI
@@ -143,6 +153,17 @@ config USB_MUSB_DMA_SHARED_CHANNEL
 	  Selected by a glue layer whose DMA backend moves the data of all
 	  endpoints through one channel and bounce buffer.
 
+config USB_ANYKA_EV330_DMA
+	bool "Anyka EV330 L2 DMA"
+	depends on USB_MUSB_ANYKA_EV330 && ANYKA_EV330_L2
+	default y
+	select USB_MUSB_DMA_SHARED_CHANNEL
+	help
+	  Coordinate L2 and USB DMA for high-speed bulk transfers.
+	  RX uses one full packet at a time; short packets and transfers
+	  without an available L2 buffer use PIO. Only one USB DMA transfer
+	  runs at a time.
+	  RX short packets and ZLPs retain the core PIO handling.
 
 config USB_UX500_DMA
 	bool 'ST Ericsson Ux500'
