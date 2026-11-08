@@ -1125,3 +1125,12 @@ config MMC_LITEX
 	  module will be called litex_mmc.
 
 	  If unsure, say N.
+
+config MMC_ANYKA_EV330
+	bool "Anyka EV330 SD host"
+	depends on ARCH_ANYKA_EV330
+	help
+	  Support one-bit SD with optional shared L2 DMA and interrupt
+	  completion. PIO supports reads only; L2 DMA also supports writes.
+	  Card power and pull settings are inherited from the bootloader.
+	  SD High Speed is supported up to a 50 MHz clock.
