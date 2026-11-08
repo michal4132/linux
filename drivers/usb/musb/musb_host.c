@@ -71,9 +71,16 @@
  * of transfers between endpoints, or anything clever.
  */
 
+struct musb_hcd {
+	struct musb *musb;
+	struct hc_driver driver;
+};
+
 struct musb *hcd_to_musb(struct usb_hcd *hcd)
 {
-	return *(struct musb **) hcd->hcd_priv;
+	struct musb_hcd *priv = (void *)hcd->hcd_priv;
+
+	return priv->musb;
 }
 
 
@@ -631,7 +638,18 @@ static bool musb_tx_dma_program(struct dma_controller *dma,
 	u16			pkt_size = qh->maxpacket;
 	u8			mode;
 
-	if (musb_dma_inventra(hw_ep->musb) || musb_dma_ux500(hw_ep->musb))
+	if (hw_ep->musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL) {
+		void __iomem *epio = hw_ep->regs;
+		u16 csr;
+
+		length = min_t(u32, length, channel->max_len);
+		length = round_down(length, 512);
+		mode = 1;
+		channel->desired_mode = true;
+		csr = musb_readw(epio, MUSB_TXCSR);
+		csr |= MUSB_TXCSR_DMAMODE | MUSB_TXCSR_DMAENAB | MUSB_TXCSR_AUTOSET;
+		musb_writew(epio, MUSB_TXCSR, csr);
+	} else if (musb_dma_inventra(hw_ep->musb) || musb_dma_ux500(hw_ep->musb))
 		musb_tx_dma_set_mode_mentor(hw_ep, qh,
 					    &length, &mode);
 	else if (is_cppi_enabled(hw_ep->musb) || tusb_dma_omap(hw_ep->musb))
@@ -658,6 +676,9 @@ static bool musb_tx_dma_program(struct dma_controller *dma,
 		csr = musb_readw(epio, MUSB_TXCSR);
 		csr &= ~(MUSB_TXCSR_AUTOSET | MUSB_TXCSR_DMAENAB);
 		musb_writew(epio, MUSB_TXCSR, csr | MUSB_TXCSR_H_WZC_BITS);
+		if (hw_ep->musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL)
+			musb_writew(epio, MUSB_TXCSR,
+				    (csr & ~MUSB_TXCSR_DMAMODE) | MUSB_TXCSR_H_WZC_BITS);
 		return false;
 	}
 	return true;
@@ -699,6 +720,10 @@ static void musb_ep_program(struct musb *musb, u8 epnum,
 		musb_writew(epio, MUSB_TXCSR, csr);
 		hw_ep->tx_channel = NULL;
 	}
+
+	/* RX claims a shared channel only once a packet is ready. */
+	if (!is_out && (musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL))
+		use_dma = 0;
 
 	/* candidate for DMA? */
 	dma_controller = musb->dma_controller;
@@ -1224,7 +1249,10 @@ void musb_host_tx(struct musb *musb, u8 epnum)
 			dma ? ", dma" : "");
 
 	/* check for errors */
-	if (tx_csr & MUSB_TXCSR_H_RXSTALL) {
+	if ((musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL) &&
+	    dma_channel_status(dma) == MUSB_DMA_STATUS_BUS_ABORT) {
+		status = -EIO;
+	} else if (tx_csr & MUSB_TXCSR_H_RXSTALL) {
 		/* dma was disabled, fifo flushed */
 		musb_dbg(musb, "TX end %d stall", epnum);
 
@@ -1375,7 +1403,9 @@ done:
 				offset = d->offset;
 				length = d->length;
 			}
-		} else if (dma && urb->transfer_buffer_length == qh->offset) {
+		} else if (dma && urb->transfer_buffer_length == qh->offset &&
+			   (!(musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL) ||
+			    !(urb->transfer_flags & URB_ZERO_PACKET))) {
 			done = true;
 		} else {
 			/* see if we need to send more data, or ZLP */
@@ -1499,7 +1529,8 @@ static inline int musb_rx_dma_iso_cppi41(struct dma_controller *dma,
 #endif
 
 #if defined(CONFIG_USB_INVENTRA_DMA) || defined(CONFIG_USB_UX500_DMA) || \
-	defined(CONFIG_USB_TI_CPPI41_DMA)
+	defined(CONFIG_USB_TI_CPPI41_DMA) || \
+	defined(CONFIG_USB_MUSB_DMA_SHARED_CHANNEL)
 /* Host side RX (IN) using Mentor DMA works as follows:
 	submit_urb ->
 		- if queue was empty, ProgramEndpoint
@@ -1576,6 +1607,12 @@ static int musb_rx_dma_inventra_cppi41(struct dma_controller *dma,
 			urb->transfer_buffer_length
 			|| channel->actual_len < qh->maxpacket
 			|| channel->rx_packet_done);
+	}
+
+	/* Release a shared channel before issuing the next IN token. */
+	if (hw_ep->musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL) {
+		dma->channel_release(channel);
+		hw_ep->rx_channel = NULL;
 	}
 
 	/* send IN token for next packet, without AUTOREQ */
@@ -1769,7 +1806,10 @@ void musb_host_rx(struct musb *musb, u8 epnum)
 
 	/* check for errors, concurrent stall & unlink is not really
 	 * handled yet! */
-	if (rx_csr & MUSB_RXCSR_H_RXSTALL) {
+	if ((musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL) &&
+	    dma_channel_status(dma) == MUSB_DMA_STATUS_BUS_ABORT) {
+		status = -EIO;
+	} else if (rx_csr & MUSB_RXCSR_H_RXSTALL) {
 		musb_dbg(musb, "RX end %d STALL", epnum);
 
 		/* stall; record URB status */
@@ -1853,6 +1893,8 @@ void musb_host_rx(struct musb *musb, u8 epnum)
 	}
 
 	if (unlikely(dma_channel_status(dma) == MUSB_DMA_STATUS_BUSY)) {
+		if (musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL)
+			return;
 		/* SHOULD NEVER HAPPEN ... but at least DaVinci has done it */
 		ERR("RX%d dma busy, csr %04x\n", epnum, rx_csr);
 		goto finish;
@@ -1865,6 +1907,7 @@ void musb_host_rx(struct musb *musb, u8 epnum)
 
 	/* FIXME this is _way_ too much in-line logic for Mentor DMA */
 	if (!musb_dma_inventra(musb) && !musb_dma_ux500(musb) &&
+	    !(musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL) &&
 	    (rx_csr & MUSB_RXCSR_H_REQPKT)) {
 		/* REVISIT this happened for a while on some short reads...
 		 * the cleanup still needs investigation... looks bad...
@@ -1897,7 +1940,8 @@ void musb_host_rx(struct musb *musb, u8 epnum)
 		musb_writew(hw_ep->regs, MUSB_RXCSR, val);
 
 		if (musb_dma_inventra(musb) || musb_dma_ux500(musb) ||
-		    musb_dma_cppi41(musb)) {
+		    musb_dma_cppi41(musb) ||
+		    (musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL)) {
 			    done = musb_rx_dma_inventra_cppi41(c, hw_ep, qh, urb, xfer_len);
 			    musb_dbg(hw_ep->musb,
 				    "ep %d dma %s, rxcsr %04x, rxcount %d",
@@ -1924,9 +1968,16 @@ void musb_host_rx(struct musb *musb, u8 epnum)
 			goto finish;
 		}
 
+		/* A TX transfer may have owned the shared channel earlier. */
+		if (!dma && c && (musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL)) {
+			dma = c->channel_alloc(c, hw_ep, 0);
+			hw_ep->rx_channel = dma;
+		}
+
 		/* we are expecting IN packets */
 		if ((musb_dma_inventra(musb) || musb_dma_ux500(musb) ||
-		    musb_dma_cppi41(musb)) && dma) {
+		     musb_dma_cppi41(musb) ||
+		     (musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL)) && dma) {
 			musb_dbg(hw_ep->musb,
 				"RX%d count %d, buffer 0x%llx len %d/%d",
 				epnum, musb_readw(epio, MUSB_RXCOUNT),
@@ -1938,8 +1989,9 @@ void musb_host_rx(struct musb *musb, u8 epnum)
 			if (musb_rx_dma_in_inventra_cppi41(c, hw_ep, qh, urb,
 							   xfer_len, iso_err))
 				goto finish;
-			else
+			else if (!(musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL))
 				dev_err(musb->controller, "error: rx_dma failed\n");
+			dma = hw_ep->rx_channel;
 		}
 
 		if (!dma) {
@@ -2639,6 +2691,10 @@ static int musb_map_urb_for_dma(struct usb_hcd *hcd, struct urb *urb,
 	struct musb	*musb = hcd_to_musb(hcd);
 	int ret;
 
+	/* A controller using private DMA buffers needs no URB alignment copy. */
+	if (!hcd_uses_dma(hcd))
+		return usb_hcd_map_urb_for_dma(hcd, urb, mem_flags);
+
 	/*
 	 * The DMA engine in RTL1.8 and above cannot handle
 	 * DMA addresses that are not aligned to a 4 byte boundary.
@@ -2676,7 +2732,7 @@ static void musb_unmap_urb_for_dma(struct usb_hcd *hcd, struct urb *urb)
 static const struct hc_driver musb_hc_driver = {
 	.description		= "musb-hcd",
 	.product_desc		= "MUSB HDRC host driver",
-	.hcd_priv_size		= sizeof(struct musb *),
+	.hcd_priv_size		= sizeof(struct musb_hcd),
 	.flags			= HCD_USB2 | HCD_DMA | HCD_MEMORY,
 
 	/* not using irq handler or reset hooks from usbcore, since
@@ -2708,13 +2764,15 @@ static const struct hc_driver musb_hc_driver = {
 int musb_host_alloc(struct musb *musb)
 {
 	struct device	*dev = musb->controller;
+	struct musb_hcd *priv;
 
 	/* usbcore sets dev->driver_data to hcd, and sometimes uses that... */
 	musb->hcd = usb_create_hcd(&musb_hc_driver, dev, dev_name(dev));
 	if (!musb->hcd)
 		return -EINVAL;
 
-	*musb->hcd->hcd_priv = (unsigned long) musb;
+	priv = (void *)musb->hcd->hcd_priv;
+	priv->musb = musb;
 	musb->hcd->self.uses_pio_for_control = 1;
 	musb->hcd->uses_new_polling = 1;
 	musb->hcd->has_tt = 1;
@@ -2738,6 +2796,21 @@ int musb_host_setup(struct musb *musb, int power_budget)
 {
 	int ret;
 	struct usb_hcd *hcd = musb->hcd;
+
+	if (musb->ops->quirks & MUSB_DMA_SHARED_CHANNEL) {
+		struct musb_hcd *priv = (void *)hcd->hcd_priv;
+
+		/*
+		 * A shared channel only accesses its glue layer's bounce buffer.
+		 * Keep URBs CPU-owned and usb_alloc_coherent() buffers cached,
+		 * just as for a PIO host. The internal DMA backend is unaffected.
+		 * The per-HCD copy lives until the last HCD reference is dropped
+		 * and leaves other MUSB controllers' DMA flags unchanged.
+		 */
+		priv->driver = *hcd->driver;
+		priv->driver.flags &= ~HCD_DMA;
+		hcd->driver = &priv->driver;
+	}
 
 	if (musb->port_mode == MUSB_HOST) {
 		MUSB_HST_MODE(musb);
