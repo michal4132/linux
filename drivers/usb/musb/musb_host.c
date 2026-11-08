@@ -1455,8 +1455,10 @@ done:
 	qh->segsize = length;
 
 	musb_ep_select(mbase, epnum);
+	/* Keep a shared FIFO in transmit mode for the next packet. */
 	musb_writew(epio, MUSB_TXCSR,
-			MUSB_TXCSR_H_WZC_BITS | MUSB_TXCSR_TXPKTRDY);
+			MUSB_TXCSR_MODE | MUSB_TXCSR_H_WZC_BITS |
+			MUSB_TXCSR_TXPKTRDY);
 }
 
 #ifdef CONFIG_USB_TI_CPPI41_DMA
