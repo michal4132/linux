@@ -39,3 +39,5 @@ obj-$(CONFIG_ARCH_U8500)	+= ux500/
 obj-y				+= versatile/
 obj-y				+= vt8500/
 obj-y				+= xilinx/
+
+obj-$(CONFIG_ANYKA_EV330_L2) += anyka-ev330-l2.o

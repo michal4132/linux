@@ -1,6 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 menu "SOC (System On Chip) specific Drivers"
 
+config ANYKA_EV330_L2
+	bool "Anyka EV330 L2 buffer controller"
+	depends on ARCH_ANYKA_EV330
+	help
+	  Provide SD0 read/write DMA through L2 common buffer 1 and serialize
+	  shared UART status register access. Completion uses the L2 IRQ.
+	  No other DMA clients or fractional transfers are supported yet.
+	  Consumers refer to this shared controller through the anyka,l2
+	  device-tree property.
+
 source "drivers/soc/amlogic/Kconfig"
 source "drivers/soc/apple/Kconfig"
 source "drivers/soc/aspeed/Kconfig"
