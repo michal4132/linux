@@ -1603,6 +1603,27 @@ config SERIAL_NUVOTON_MA35D1_CONSOLE
 	  but you can alter that using a kernel command line option such as
 	  "console=ttyNVTx".
 
+config SERIAL_ANYKA_EV330
+	bool "Anyka EV330 UART0"
+	depends on ARCH_ANYKA_EV330
+	select SERIAL_CORE
+	help
+	  Enable the UART0 serial port with its dedicated L2 buffers on the
+	  Anyka EV330. Clock and pinmux setup are inherited from the bootloader.
+	  The driver supports eight data bits and one stop bit,
+	  without modem control. The shared L2 provider serializes status
+	  access when SD DMA is enabled. Other UARTs are not supported.
+
+config SERIAL_ANYKA_EV330_CONSOLE
+	bool "Console on Anyka EV330 UART0"
+	depends on SERIAL_ANYKA_EV330
+	select SERIAL_CORE_CONSOLE
+	help
+	  Use UART0 as a kernel console with console=ttyAK0,115200n8.
+	  Console output uses bounded polling; normal TTY traffic uses IRQs.
+	  Do not keep the diagnostic boot console active after handoff, since
+	  both console implementations use the same hardware TX buffer.
+
 endmenu
 
 config SERIAL_MCTRL_GPIO
