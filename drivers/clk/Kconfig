@@ -597,3 +597,14 @@ config CLK_DIVIDER_KUNIT_TEST
 	  Kunit test for the clk-divider type.
 
 endif
+
+config COMMON_CLK_ANYKA_EV330
+	bool "Anyka EV330 ASIC clocks"
+	depends on ARCH_ANYKA_EV330
+	default y
+	select RESET_CONTROLLER
+	help
+	  Provide the EV330 core and peripheral clocks, gates and resets.
+	  The core PLL can be initialized to the 640 MHz video operating
+	  point before consumer probe. Runtime core rate changes are not
+	  supported; unrelated gates and reset controls are preserved.
