@@ -847,4 +847,15 @@ config CRYPTO_DEV_ANYKA_EV330
 	  To compile this driver as a module, choose M here: the module
 	  will be called anyka-ev330-aes.
 
+config CRYPTO_DEV_ANYKA_EV330_STREAM
+	bool "Anyka EV330 batched AES keystream device"
+	depends on CRYPTO_DEV_ANYKA_EV330=y
+	help
+	  Project-specific /dev/anyka-ev330-keystream device that produces
+	  batched AES-128-CTR keystream for SRTP using the EV330 AES engine
+	  through the kernel skcipher API. This is not a generic userspace
+	  crypto API. No MMIO or physical addresses are exposed. Requests are
+	  serialized across all users, so access should be limited to a
+	  single trusted group.
+
 endif # CRYPTO_HW

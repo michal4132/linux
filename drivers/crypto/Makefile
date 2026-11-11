@@ -48,3 +48,4 @@ obj-y += cavium/
 obj-y += ti/
 
 obj-$(CONFIG_CRYPTO_DEV_ANYKA_EV330) += anyka-ev330-aes.o
+obj-$(CONFIG_CRYPTO_DEV_ANYKA_EV330_STREAM) += anyka-ev330-stream.o

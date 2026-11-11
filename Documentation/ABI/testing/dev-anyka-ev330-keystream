@@ -1,0 +1,58 @@
+What:           /dev/anyka-ev330-keystream
+Date:           November 2026
+Contact:        Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+                Project-specific batched AES-128-CTR keystream device for
+                the Anyka EV330 AES engine, intended for SRTP AES-ICM. It is
+                not a generic Linux crypto API. Enabled with
+                CONFIG_CRYPTO_DEV_ANYKA_EV330_STREAM. The node is created
+                with mode 0660 so that a dedicated group can be granted
+                access. No physical addresses or MMIO are exposed.
+
+                The ioctls and structures are defined in
+                linux/anyka-ev330-keystream.h. Every structure starts with
+                a size field set to sizeof(struct) and a flags field that
+                must be zero. A larger size is accepted if the bytes the
+                kernel does not know about are zero; otherwise the ioctl
+                fails with E2BIG.
+
+                ANYKA_EV330_KS_SET_KEY binds an AES-128 key to the open
+                file. It may be called once per open file; a second call
+                fails with EBUSY. The key is wiped when the file is closed.
+                Use a new open file for a new key.
+
+                ANYKA_EV330_KS_KEYSTREAM produces keystream for count
+                packets (1..32). ivs_ptr points to count 16-byte initial
+                counter blocks; each counter increments as a 128-bit
+                big-endian integer. lens_ptr points to count __u32 lengths
+                (1..2048 bytes). Packet i's keystream is written to out_ptr
+                at the sum of ANYKA_EV330_KS_STRIDE(lens[j]) for j < i, and
+                ANYKA_EV330_KS_STRIDE(lens[i]) bytes are written for it. The
+                sum of all strides must not exceed 32768 bytes. The reserved
+                field must be zero.
+
+                open() fails with ENOENT if the EV330 AES provider is not
+                registered, or with ELIBBAD if it failed its self-tests.
+
+                ioctl errors: EINVAL for a size below the structure's
+                original size or above the page size, unknown flags,
+                out-of-range counts or lengths, or a non-zero reserved
+                field; E2BIG for non-zero unknown trailing bytes; ENOKEY if
+                no key is set; EBUSY for a second key; EFAULT for invalid
+                user pointers; EINTR if a signal arrives while waiting for
+                the device; EIO or ETIMEDOUT if the AES engine reports an
+                error or times out; ENOTTY for unknown ioctls. No output is
+                valid on error, including a partially completed copy;
+                callers must fall back to software with the original key
+                and IV.
+
+                All open files share one set of buffers, and each request
+                holds the device until its output has been copied to
+                userspace. A caller whose output buffer is slow to fault in,
+                for example one backed by userfaultfd or FUSE, delays every
+                other user. The device is therefore intended for a single
+                trusted group.
+
+                Authentication and replay protection remain the caller's
+                responsibility. The same fixed-width layout applies to
+                32-bit and 64-bit userspace.
