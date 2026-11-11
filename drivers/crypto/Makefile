@@ -46,3 +46,5 @@ obj-y += intel/
 obj-y += starfive/
 obj-y += cavium/
 obj-y += ti/
+
+obj-$(CONFIG_CRYPTO_DEV_ANYKA_EV330) += anyka-ev330-aes.o

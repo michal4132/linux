@@ -2695,6 +2695,7 @@ F:	arch/arm/configs/anyka_ev330_defconfig
 F:	arch/arm/mach-anyka/
 F:	drivers/clk/clk-anyka-ev330.c
 F:	drivers/clocksource/timer-anyka-ev330.c
+F:	drivers/crypto/anyka-ev330-*
 F:	drivers/i2c/busses/i2c-anyka-ev330.c
 F:	drivers/irqchip/irq-anyka-ev330.c
 F:	drivers/media/platform/anyka/
