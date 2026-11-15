@@ -457,6 +457,19 @@ config AIROHA_WATCHDOG
 	  Watchdog timer embedded into Airoha SoC. This will reboot your
 	  system when the timeout is reached.
 
+config ANYKA_EV330_WATCHDOG
+	tristate "Anyka AK3918EV330 watchdog"
+	depends on ARCH_ANYKA_EV330 || COMPILE_TEST
+	select WATCHDOG_CORE
+	help
+	  Watchdog timer of the Anyka AK3918EV330 SoC. It counts the
+	  reference clock divided by 256, which allows timeouts of up to
+	  357 seconds with the 12 MHz oscillator. The driver also provides
+	  the system restart handler, as the SoC has no other reset source.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called anyka-ev330-wdt.
+
 config ARM_SP805_WATCHDOG
 	tristate "ARM SP805 Watchdog"
 	depends on (ARM || ARM64 || COMPILE_TEST) && ARM_AMBA
