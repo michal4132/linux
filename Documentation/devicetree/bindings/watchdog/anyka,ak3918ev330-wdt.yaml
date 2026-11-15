@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/watchdog/anyka,ak3918ev330-wdt.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Anyka AK3918EV330 watchdog
+
+maintainers:
+  - Michał Bogdziewicz <michal@bogdziewicz.xyz>
+
+description:
+  The watchdog has a 24-bit down counter clocked by its input clock divided
+  by 256. Expiry resets the whole SoC, which also makes it the system
+  restart source.
+
+allOf:
+  - $ref: watchdog.yaml#
+
+properties:
+  compatible:
+    const: anyka,ak3918ev330-wdt
+
+  reg:
+    maxItems: 1
+
+  clocks:
+    maxItems: 1
+
+required:
+  - compatible
+  - reg
+  - clocks
+
+unevaluatedProperties: false
+
+examples:
+  - |
+    watchdog@80000e4 {
+        compatible = "anyka,ak3918ev330-wdt";
+        reg = <0x080000e4 0x8>;
+        clocks = <&osc12m>;
+        timeout-sec = <60>;
+    };
