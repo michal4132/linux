@@ -28,3 +28,14 @@ config VIDEO_ANYKA_EV330_ENCODER
 	  I and P pictures. Rate control supports constant QP, VBR and CBR.
 	  B pictures are not supported.
 
+config VIDEO_ANYKA_EV330_ENCODER_KUNIT_TEST
+	bool "KUnit tests for the AK3918EV330 encoder" if !KUNIT_ALL_TESTS
+	depends on VIDEO_ANYKA_EV330_ENCODER && KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  Builds KUnit tests into the encoder driver. They cover crop
+	  normalization, advertised frame sizes, NV12 source layout and
+	  buffer validation, frame QP selection, HEVC QP ranges and level
+	  limits, HEVC parameter set serialization and rate control.
+
+	  If unsure, say N.

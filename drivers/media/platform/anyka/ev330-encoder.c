@@ -1823,3 +1823,7 @@ static struct platform_driver ev330_encoder_driver = {
 builtin_platform_driver(ev330_encoder_driver);
 MODULE_DESCRIPTION("Anyka EV330 H.264 and HEVC encoder");
 MODULE_LICENSE("GPL");
+
+#if IS_ENABLED(CONFIG_VIDEO_ANYKA_EV330_ENCODER_KUNIT_TEST)
+#include "ev330-encoder-kunit.c"
+#endif
