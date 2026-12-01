@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/misc/gpio-stepper.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Four-phase GPIO stepper motor with mechanical end stops
+
+maintainers:
+  - Michał Bogdziewicz <michal@bogdziewicz.xyz>
+
+description: |
+  A unipolar stepper motor drives an axis with a known travel between
+  mechanical stops. The motor can be referenced by advancing against the
+  lower stop. The GPIOs are connected to the inputs of the coil drivers.
+
+properties:
+  compatible:
+    const: gpio-stepper
+
+  phase-gpios:
+    description: |
+      Coil enables in winding order, with logical 1 energizing a coil.
+      Increasing position advances through the half-step masks 9, 1, 3,
+      2, 6, 4, 12, 8. Bit zero corresponds to the first GPIO.
+    minItems: 4
+    maxItems: 4
+
+  travel-steps:
+    description: Number of half-steps between the two mechanical stops.
+    $ref: /schemas/types.yaml#/definitions/uint32
+    minimum: 2
+    maximum: 65535
+
+  max-step-rate-hz:
+    description: Highest reliable half-step frequency for the loaded axis.
+    minimum: 1
+    maximum: 1000
+
+  default-step-rate-hz:
+    description: |
+      Normal operating half-step frequency for the loaded axis. Must not
+      exceed max-step-rate-hz. Defaults to 100 Hz or the maximum if lower.
+    minimum: 1
+    maximum: 1000
+
+  home-overdrive-steps:
+    description: Extra half-steps permitted against the lower stop during homing.
+    $ref: /schemas/types.yaml#/definitions/uint32
+    maximum: 100
+
+required:
+  - compatible
+  - phase-gpios
+  - travel-steps
+  - max-step-rate-hz
+  - home-overdrive-steps
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+
+    stepper-pan {
+        compatible = "gpio-stepper";
+        phase-gpios = <&gpio 80 GPIO_ACTIVE_HIGH>, <&gpio 81 GPIO_ACTIVE_HIGH>,
+                      <&gpio 66 GPIO_ACTIVE_HIGH>, <&gpio 9 GPIO_ACTIVE_HIGH>;
+        travel-steps = <4096>;
+        max-step-rate-hz = <600>;
+        home-overdrive-steps = <32>;
+    };
