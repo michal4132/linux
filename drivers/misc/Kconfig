@@ -5,6 +5,13 @@
 
 menu "Misc devices"
 
+config GPIO_STEPPER
+	tristate "Four-phase GPIO stepper motors"
+	depends on GPIOLIB && HIGH_RES_TIMERS && SYSFS
+	help
+	  Drive four-phase unipolar stepper motors on bounded mechanical
+	  axes. Each motor exposes half-step motion and homing through sysfs.
+
 config SENSORS_LIS3LV02D
 	tristate
 	depends on INPUT

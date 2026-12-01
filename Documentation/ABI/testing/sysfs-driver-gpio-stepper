@@ -1,0 +1,87 @@
+What:		/sys/bus/platform/devices/<axis>/position
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Estimated position in half-steps, or -1 before calibration.
+		The axis has no position feedback. Its position becomes unknown
+		after a fault, suspend or interrupted homing operation.
+
+What:		/sys/bus/platform/devices/<axis>/travel_steps
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Maximum absolute position in half-steps. The minimum is zero.
+
+What:		/sys/bus/platform/devices/<axis>/state
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Current state: idle, moving, homing or fault. Poll for changes.
+		After a fault, write stop to release all coils before retrying.
+
+What:		/sys/bus/platform/devices/<axis>/speed
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Requested half-steps per second. Values from 1 through the
+		configured maximum are accepted while idle. The board may
+		specify a default speed, otherwise the initial value is 100 or
+		the maximum if lower. Moves ramp up and down at their ends.
+
+What:		/sys/bus/platform/devices/<axis>/target
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Write the absolute position in half-steps. Requires a successful
+		home and an idle motor. The move completes asynchronously.
+
+What:		/sys/bus/platform/devices/<axis>/relative
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Write a signed half-step displacement while idle. A calibrated
+		motor rejects any move outside its travel. Before calibration a
+		single jog is limited to 1 through 50 half-steps in either
+		direction. The driver caps that jog at 100 half-steps per second.
+
+What:		/sys/bus/platform/devices/<axis>/jog
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Write 1 or -1 while idle to start a continuous move in the
+		given direction. A calibrated axis slows to a stop at its
+		travel limit. Starting outward at that limit returns ERANGE.
+		Before calibration the rate is capped at 100 half-steps per
+		second, with at most 50 half-steps per start or renewal.
+		The axis reports moving and releases its coils when it stops.
+		Write 0 to stop an active jog immediately. This succeeds as
+		a no-op for other types of motion, an idle axis or a fault.
+
+What:		/sys/bus/platform/devices/<axis>/jog_keepalive
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Write 1 during a jog to extend its duration to 750 ms from
+		the write. The motor retains its ongoing step cadence.
+		Without renewal the motor stops by that deadline or when it
+		reaches its travel limit or uncalibrated step budget.
+		A write after the jog ends returns ENOENT.
+
+What:		/sys/bus/platform/devices/<axis>/home
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Write 1 while idle to move against the lower mechanical stop
+		and then to the midpoint, at up to 600 half-steps per second.
+		An axis of unknown position seeks the entire travel plus its
+		configured overdrive. If already at the lower stop, it can
+		press against the stop for that whole seek. A calibrated axis
+		seeks only its current distance plus overdrive.
+		Only the completed sequence establishes the position.
+
+What:		/sys/bus/platform/devices/<axis>/stop
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Write 1 to cancel motion immediately and de-energize all coils.
+		The coils are also released when any move finishes.
