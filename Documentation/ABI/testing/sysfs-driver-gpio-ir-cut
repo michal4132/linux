@@ -1,0 +1,9 @@
+What:		/sys/bus/platform/devices/<device>/mode
+Date:		December 2026
+Contact:	Michał Bogdziewicz <michal@bogdziewicz.xyz>
+Description:
+		Write day or night to insert or withdraw the infrared-cut filter.
+		Reads return unknown at startup, switching during the pulse,
+		and the commanded mode once the driver releases the coil.
+		A GPIO operation failure reports fault. The filter has no
+		position feedback. Writes during a pulse return EBUSY.

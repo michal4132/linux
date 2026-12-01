@@ -39,6 +39,13 @@ config V4L_MEM2MEM_DRIVERS
 
 # Ancillary drivers
 
+config VIDEO_GPIO_IR_CUT
+	tristate "GPIO-operated latching infrared-cut filter"
+	depends on GPIOLIB && OF && SYSFS
+	help
+	  Drive a camera's two-input infrared-cut filter actuator with a
+	  timed pulse, then remove coil current while the filter stays latched.
+
 config VIDEO_MEM2MEM_DEINTERLACE
 	tristate "Deinterlace support"
 	depends on V4L_MEM2MEM_DRIVERS
