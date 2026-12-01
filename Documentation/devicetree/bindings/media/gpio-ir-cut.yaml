@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/media/gpio-ir-cut.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Two-input latching infrared-cut filter actuator
+
+maintainers:
+  - Michał Bogdziewicz <michal@bogdziewicz.xyz>
+
+properties:
+  compatible:
+    const: gpio-ir-cut
+
+  control-gpios:
+    items:
+      - description: Pulse to insert the filter for daylight.
+      - description: Pulse to withdraw the filter for infrared illumination.
+
+  pulse-duration-ms:
+    description: Time the selected input must be active to latch the filter.
+    minimum: 1
+    maximum: 1000
+
+required:
+  - compatible
+  - control-gpios
+  - pulse-duration-ms
+
+additionalProperties: false
