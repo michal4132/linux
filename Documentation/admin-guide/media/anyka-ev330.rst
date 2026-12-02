@@ -150,16 +150,20 @@ Documentation/userspace-api/media/v4l/dev-encoder.rst.
 - ``VIDIOC_S_PARM`` sets the frame interval, which is used for the VUI timing
   information and rate control.
 
-A CAPTURE ``sizeimage`` of 0 selects a driver estimate based on the coded
-size. The estimate is not a bound on the size of an encoded frame, and it
-follows later OUTPUT format and crop changes. Other values must be between
-4 KiB and 16 MiB; they are kept unchanged, and values outside that range
-make ``VIDIOC_TRY_FMT`` and ``VIDIOC_S_FMT`` fail with ``EINVAL``. A frame
-that does not fit the buffer is returned with an error.
+A CAPTURE ``sizeimage`` of 0 selects the size of the largest picture the codec
+allows at the coded size, and it follows later OUTPUT format and crop changes.
+The size is the number of blocks times the block limit of the codec (3200 bits
+per macroblock for H.264, 5/3 of the raw size of a coding tree unit for HEVC)
+plus the 2080-byte slice offset. Emulation prevention bytes are not included.
+Other values must be between 4 KiB and 16 MiB; they are kept unchanged, and
+values outside that range make ``VIDIOC_TRY_FMT`` and ``VIDIOC_S_FMT`` fail with
+``EINVAL``. ``VIDIOC_REQBUFS`` and ``VIDIOC_CREATE_BUFS`` fail with ``EINVAL``
+while the size is below that of the largest picture. A frame that does not fit
+the buffer is returned with an error.
 
 Any non-zero ``sizeimage`` passed to ``VIDIOC_S_FMT`` counts as an explicit
 size, including a value read back with ``VIDIOC_G_FMT`` and set again, and
-it no longer follows OUTPUT format or crop changes. To keep the estimate,
+it no longer follows OUTPUT format or crop changes. To keep the computed size,
 set the OUTPUT format before the CAPTURE format, or pass 0.
 
 The hardware writes the slice data at offset 2080 of the buffer; the

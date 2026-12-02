@@ -140,20 +140,29 @@ static bool ev330_still_picture(struct ev330_context *ctx)
 		V4L2_MPEG_VIDEO_HEVC_PROFILE_MAIN_STILL_PICTURE;
 }
 
-static unsigned int ev330_default_stream_size(struct ev330_context *ctx)
+/*
+ * The largest coded picture: every block at the size the codec allows, after
+ * the prefix that holds the headers. H.264 A.3.1 limits a macroblock to 3200
+ * bits; H.265 A.3.2 limits a CTU to 5/3 of its raw bits.
+ */
+static u32 ev330_max_stream_size(const struct ev330_context *ctx, u32 codec)
 {
-	u32 pixels = ev330_coded_width(ctx) * ev330_coded_height(ctx);
+	bool hevc = codec == V4L2_PIX_FMT_HEVC;
+	u32 block = hevc ? 32 : 16;
+	u32 raw_bits = block * block * 3 / 2 * 8;
+	u32 block_bits = hevc ? raw_bits * 5 / 3 : 3200;
+	u32 blocks = DIV_ROUND_UP(ev330_coded_width(ctx), block) *
+		     DIV_ROUND_UP(ev330_coded_height(ctx), block);
 
-	/* A compressed-size estimate, not a bound on an encoded frame. */
-	return ALIGN(EV_STREAM_OFFSET + clamp_t(u32, pixels / 4,
-					      SZ_64K, SZ_512K), 32);
+	return ALIGN(EV_STREAM_OFFSET + blocks * (block_bits / 8), 32);
 }
 
-/* Zero selects the driver estimate; other sizes must leave room for the prefix. */
-static int ev330_stream_size(struct ev330_context *ctx, u32 requested, u32 *size)
+/* Zero selects the largest coded picture, which queue setup requires. */
+static int ev330_stream_size(const struct ev330_context *ctx, u32 codec,
+			     u32 requested, u32 *size)
 {
 	if (!requested) {
-		*size = ev330_default_stream_size(ctx);
+		*size = ev330_max_stream_size(ctx, codec);
 		return 0;
 	}
 	if (requested < SZ_4K || requested > SZ_16M)
@@ -165,7 +174,7 @@ static int ev330_stream_size(struct ev330_context *ctx, u32 requested, u32 *size
 static void ev330_update_default_stream_size(struct ev330_context *ctx)
 {
 	if (ctx->default_capture_size)
-		ctx->capture_size = ev330_default_stream_size(ctx);
+		ctx->capture_size = ev330_max_stream_size(ctx, ctx->codec);
 }
 
 static void ev330_free_scratch(struct ev330_context *ctx)
@@ -921,6 +930,9 @@ static int ev330_queue_setup(struct vb2_queue *q, unsigned int *count,
 
 	if (*planes && (*planes != 1 || sizes[0] < size))
 		return -EINVAL;
+	if (!V4L2_TYPE_IS_OUTPUT(q->type) &&
+	    size < ev330_max_stream_size(ctx, ctx->codec))
+		return -EINVAL;
 	/* Reserve private storage before userspace fills CMA with its queues. */
 	ret = ev330_alloc_scratch(ctx);
 	if (ret)
@@ -1114,7 +1126,8 @@ static int ev330_format(struct file *file, void *priv, struct v4l2_format *f)
 	int ret;
 
 	if (!output) {
-		ret = ev330_stream_size(ctx, pix->plane_fmt[0].sizeimage, &capture_size);
+		ret = ev330_stream_size(ctx, codec, pix->plane_fmt[0].sizeimage,
+					&capture_size);
 		if (ret)
 			return ret;
 	}
@@ -1612,7 +1625,7 @@ static int ev330_open(struct file *file)
 	ctx->crop.height = ctx->color.height;
 	ctx->color.plane_fmt[0].bytesperline = 640;
 	ctx->color.plane_fmt[0].sizeimage = 640 * 360 * 3 / 2;
-	ctx->capture_size = ev330_default_stream_size(ctx);
+	ctx->capture_size = ev330_max_stream_size(ctx, ctx->codec);
 	ctx->default_capture_size = true;
 	INIT_WORK(&ctx->work, ev330_encode_work);
 	mutex_init(&ctx->state_lock);

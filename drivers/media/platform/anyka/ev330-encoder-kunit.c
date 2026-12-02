@@ -655,22 +655,52 @@ static void ev330_stream_size_test(struct kunit *test)
 	struct ev330_context *ctx = kunit_kzalloc(test, sizeof(*ctx), GFP_KERNEL);
 	static const u32 kept[] = { SZ_4K, SZ_4K + 1, SZ_64K + 3, SZ_16M - 1, SZ_16M };
 	static const u32 rejected[] = { 1, SZ_4K - 1, SZ_16M + 1, U32_MAX };
+	static const struct {
+		u32 codec, width, height, size;
+	} pictures[] = {
+		{ V4L2_PIX_FMT_H264, 640, 360, 2080 + 40 * 23 * 400 },
+		{ V4L2_PIX_FMT_H264, 1920, 1080, 2080 + 120 * 68 * 400 },
+		{ V4L2_PIX_FMT_HEVC, 640, 360, 2080 + 20 * 12 * 2560 },
+		{ V4L2_PIX_FMT_HEVC, 1920, 1080, 2080 + 60 * 34 * 2560 },
+		{ V4L2_PIX_FMT_HEVC, 2304, 1296, 2080 + 72 * 41 * 2560 },
+	};
 	unsigned int i;
 	u32 size;
 
 	KUNIT_ASSERT_NOT_NULL(test, ctx);
-	ctx->crop = (struct v4l2_rect) { .width = 2304, .height = 1296 };
-	KUNIT_EXPECT_EQ(test, ev330_stream_size(ctx, 0, &size), 0);
-	KUNIT_EXPECT_EQ(test, size, ev330_default_stream_size(ctx));
+	for (i = 0; i < ARRAY_SIZE(pictures); i++) {
+		ctx->crop = (struct v4l2_rect) {
+			.width = pictures[i].width, .height = pictures[i].height,
+		};
+		KUNIT_EXPECT_EQ(test, ev330_stream_size(ctx, pictures[i].codec, 0, &size), 0);
+		KUNIT_EXPECT_EQ(test, size, pictures[i].size);
+	}
 	for (i = 0; i < ARRAY_SIZE(kept); i++) {
-		KUNIT_EXPECT_EQ(test, ev330_stream_size(ctx, kept[i], &size), 0);
+		KUNIT_EXPECT_EQ(test, ev330_stream_size(ctx, V4L2_PIX_FMT_H264, kept[i], &size), 0);
 		KUNIT_EXPECT_EQ(test, size, kept[i]);
 	}
 	for (i = 0; i < ARRAY_SIZE(rejected); i++) {
 		size = 12345;
-		KUNIT_EXPECT_EQ(test, ev330_stream_size(ctx, rejected[i], &size), -EINVAL);
+		KUNIT_EXPECT_EQ(test, ev330_stream_size(ctx, V4L2_PIX_FMT_H264, rejected[i], &size),
+				-EINVAL);
 		KUNIT_EXPECT_EQ(test, size, 12345);
 	}
+}
+
+static void ev330_capture_queue_size_test(struct kunit *test)
+{
+	struct ev330_context *ctx = kunit_kzalloc(test, sizeof(*ctx), GFP_KERNEL);
+	struct vb2_queue queue = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE };
+	unsigned int count = 2, planes = 0, sizes[VIDEO_MAX_PLANES] = {};
+
+	KUNIT_ASSERT_NOT_NULL(test, ctx);
+	queue.drv_priv = ctx;
+	ctx->codec = V4L2_PIX_FMT_HEVC;
+	ctx->crop = (struct v4l2_rect) { .width = 1920, .height = 1080 };
+	ctx->capture_size = ev330_max_stream_size(ctx, ctx->codec) - 32;
+	KUNIT_EXPECT_EQ(test, ev330_queue_setup(&queue, &count, &planes, sizes, NULL),
+			-EINVAL);
+	KUNIT_EXPECT_EQ(test, planes, 0);
 }
 
 struct ev330_test_buffer {
@@ -1036,6 +1066,7 @@ static struct kunit_case ev330_driver_cases[] = {
 	KUNIT_CASE(ev330_hevc_qp_ranges_test),
 	KUNIT_CASE(ev330_hevc_qp_rejection_test),
 	KUNIT_CASE(ev330_stream_size_test),
+	KUNIT_CASE(ev330_capture_queue_size_test),
 	KUNIT_CASE(ev330_crop_buffers_test),
 	KUNIT_CASE(ev330_frame_qp_test),
 	KUNIT_CASE(ev330_h264_level_limits_test),
